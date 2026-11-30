@@ -467,7 +467,9 @@ def test_postinstall_verify_canonicalized_lookup() -> None:
     ):
         issues = env._postinstall_verify(output)
 
-    assert issues == [PostverifyIssue(dist_name="My_Pkg", desired_version=Version("2.0.0"), mod_issues=[("fake_canon_mod", Version("1.0.0"))])]
+    assert issues == [
+        PostverifyIssue(dist_name="My_Pkg", desired_version=Version("2.0.0"), mod_issues=[("fake_canon_mod", Version("1.0.0"))])
+    ]
 
 
 def test_extend_backfills_canonicalized_name_and_skips_pip_afterwards() -> None:

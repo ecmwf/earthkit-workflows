@@ -215,9 +215,7 @@ def test_launch_in_venv_multiprocessing_redirects_stdio(monkeypatch) -> None:
 def _run_create_venv(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[list[str]]:
     commands: list[list[str]] = []
 
-    def fake_run_command(
-        command: list[str], checker: Callable[[subprocess.CompletedProcess], None]
-    ) -> subprocess.CompletedProcess[str]:
+    def fake_run_command(command: list[str], checker: Callable[[subprocess.CompletedProcess], None]) -> subprocess.CompletedProcess[str]:
         commands.append(list(command))
         return subprocess.CompletedProcess(command, 0, stdout="", stderr=" + dummy==1.0\n")
 
