@@ -25,10 +25,7 @@ val-examples:
             req="$(mktemp)"
             uv export --script "$f" --no-hashes > "$req"
             # ty does not follow the .pth indirection uv uses for --with packages, so pass the paths explicitly
-            uv run --with-requirements "$req" bash -c '
-                mapfile -t extra < <(python -c "import sys; print(*(f\"--extra-search-path={p}\" for p in sys.path if p.endswith(\"site-packages\")), sep=\"\n\")")
-                ty check "${extra[@]}" "$1"
-            ' _ "$f"
+            uv run --with-requirements "$req" python -c 'import subprocess, sys; raise SystemExit(subprocess.call(["ty", "check", *(f"--extra-search-path={p}" for p in sys.path if p.endswith("site-packages")), sys.argv[1]]))' "$f"
             rm -f "$req"
         else
             uv run ty check "$f"
