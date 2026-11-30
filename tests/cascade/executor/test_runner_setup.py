@@ -6,8 +6,10 @@
 # granted to it by virtue of its status as an intergovernmental organisation
 # nor does it submit to any jurisdiction.
 
+import subprocess
 from dataclasses import dataclass
-from typing import BinaryIO
+from pathlib import Path
+from typing import BinaryIO, Callable
 
 import pytest
 
@@ -208,6 +210,46 @@ def test_launch_in_venv_multiprocessing_redirects_stdio(monkeypatch) -> None:
         "/tmp/worker.stdout.txt",
         "/tmp/worker.stderr.txt",
     )
+
+
+def _run_create_venv(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[list[str]]:
+    commands: list[list[str]] = []
+
+    def fake_run_command(
+        command: list[str], checker: Callable[[subprocess.CompletedProcess], None]
+    ) -> subprocess.CompletedProcess[str]:
+        commands.append(list(command))
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr=" + dummy==1.0\n")
+
+    monkeypatch.setattr(setup, "run_command", fake_run_command)
+    monkeypatch.setattr(setup, "initial_venv_packages", lambda: ["dummy==1.0"])
+    monkeypatch.setattr(setup, "venv_root", str(tmp_path))
+    td, installed = setup.create_venv(["https://example.com/simple/"])
+    td.cleanup()
+    assert installed == {"dummy": "1.0"}
+    return commands
+
+
+def test_create_venv_passes_cache_and_offline_flags(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("VENV_CACHE", "/some/cache")
+    monkeypatch.setenv("VENV_OFFLINE", "1")
+    venv_cmd, install_cmd = _run_create_venv(monkeypatch, tmp_path)
+    assert venv_cmd[:2] == ["uv", "venv"]
+    assert install_cmd[:3] == ["uv", "pip", "install"]
+    for command in (venv_cmd, install_cmd):
+        assert "--offline" in command
+        assert command[command.index("--cache-dir") + 1] == "/some/cache"
+    assert install_cmd[-1] == "dummy==1.0"
+    assert "--extra-index-url" in install_cmd
+
+
+def test_create_venv_omits_cache_and_offline_flags_when_unset(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("VENV_CACHE", raising=False)
+    monkeypatch.delenv("VENV_OFFLINE", raising=False)
+    venv_cmd, install_cmd = _run_create_venv(monkeypatch, tmp_path)
+    for command in (venv_cmd, install_cmd):
+        assert "--offline" not in command
+        assert "--cache-dir" not in command
 
 
 def test_terminate_worker_grace_period(tmp_path) -> None:

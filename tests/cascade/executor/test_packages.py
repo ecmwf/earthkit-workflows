@@ -1,7 +1,13 @@
+import importlib.metadata
 import re
+import sys
+import types
+from pathlib import Path
 from unittest.mock import patch
 
+import packaging
 import pytest
+import typing_extensions
 from packaging.version import Version
 
 from cascade.executor.runner.packages import (
@@ -13,6 +19,7 @@ from cascade.executor.runner.packages import (
     _maybe_imported_version,
     _parse_pip_install,
     _pip_index_flags,
+    _uv_env_flags,
     check_install_result,
     check_run_result,
     run_command,
@@ -345,3 +352,208 @@ def test_extend_no_index_flags_when_empty() -> None:
         call_args = mock_run.call_args[0][0]
         assert "--find-links" not in call_args
         assert "--extra-index-url" not in call_args
+
+
+# ---------------------------------------------------------------------------
+# Tests for extras, direct urls, markers and name canonicalization
+# ---------------------------------------------------------------------------
+
+_INACTIVE_MARKER = 'sys_platform == "nonexistent"'
+
+
+def test_parse_pip_install_canonicalizes_names() -> None:
+    output = "Installed 1 package in 18ms\n + My_Pkg==1.0.0\n"
+    assert _parse_pip_install(output) == {"my-pkg": Version("1.0.0")}
+
+
+def test_installed_seed_is_canonicalized() -> None:
+    env = PackagesEnv({"My_Pkg": Version("1.2.0")})
+    assert env._installed == {"my-pkg": Version("1.2.0")}
+
+
+def test_is_already_satisfied_extras_always_run_pip() -> None:
+    env = _make_env_with_cache(("pkg", "1.2.3"))
+    assert env._is_already_satisfied(["pkg"])
+    assert not env._is_already_satisfied(["pkg[extra]"])
+    assert not env._is_already_satisfied(["pkg[a,b]>=1.0"])
+    assert not env._is_already_satisfied(["pkg==1.2.3", "pkg[extra]==1.2.3"])
+
+
+def test_is_already_satisfied_direct_url_runs_pip() -> None:
+    env = _make_env_with_cache(("pkg", "1.0"))
+    assert not env._is_already_satisfied(["pkg @ https://example.com/pkg-1.0-py3-none-any.whl"])
+
+
+def test_is_already_satisfied_canonicalized_names() -> None:
+    env = _make_env_with_cache(("my-pkg", "1.5"))
+    assert env._is_already_satisfied(["My_Pkg>=1.0"])
+    assert env._is_already_satisfied(["MY.PKG>=1.0"])
+    assert not env._is_already_satisfied(["My_Pkg>=2.0"])
+
+
+def test_is_already_satisfied_skips_inactive_marker() -> None:
+    env = PackagesEnv({})
+    assert env._is_already_satisfied([f"nonexistent>=1.0; {_INACTIVE_MARKER}"])
+    # an active marker is checked as usual
+    assert not env._is_already_satisfied(['nonexistent>=1.0; python_version >= "3"'])
+
+
+def test_prefer_installed_preserves_extras() -> None:
+    env = PackagesEnv({})
+    pinned = f"packaging[extra]=={packaging.__version__}"
+    assert pinned in env._prefer_installed(["packaging[extra]"])
+    assert pinned in env._prefer_installed([f"packaging[extra]>={packaging.__version__}"])
+    both = env._prefer_installed(["packaging[b,a]"])
+    assert f"packaging[a,b]=={packaging.__version__}" in both
+
+
+def test_prefer_installed_preserves_marker() -> None:
+    env = PackagesEnv({})
+    result = env._prefer_installed(['packaging; python_version >= "3"'])
+    assert f'packaging=={packaging.__version__}; python_version >= "3"' in result
+
+
+def test_prefer_installed_incompatible_extras_passes_through() -> None:
+    env = PackagesEnv({})
+    assert "packaging[extra]==0.0.1" in env._prefer_installed(["packaging[extra]==0.0.1"])
+
+
+def test_prefer_installed_passes_through_direct_url_and_unparseable(tmp_path: Path) -> None:
+    env = PackagesEnv({})
+    url_spec = "packaging @ https://example.com/packaging-1.0-py3-none-any.whl"
+    editable = f"-e {tmp_path}"
+    wheel = str(tmp_path / "foo-1.0-py3-none-any.whl")
+    result = env._prefer_installed([url_spec, editable, wheel])
+    assert url_spec in result
+    assert editable in result
+    assert wheel in result
+
+
+def test_prefer_installed_passes_through_inactive_marker() -> None:
+    env = PackagesEnv({})
+    spec = f"packaging; {_INACTIVE_MARKER}"
+    assert spec in env._prefer_installed([spec])
+
+
+def test_prefer_installed_canonicalized_names() -> None:
+    env = PackagesEnv({})
+    with patch.object(env, "_import_pins", return_value={"my-pkg": Version("1.5")}):
+        assert "My_Pkg==1.5" in env._prefer_installed(["My_Pkg"])
+        assert "My_Pkg==1.5" in env._prefer_installed(["My_Pkg>=1.0"])
+        assert "My_Pkg>=2.0" in env._prefer_installed(["My_Pkg>=2.0"])
+
+
+def test_import_pins_keys_are_canonical() -> None:
+    assert typing_extensions.__name__ in sys.modules
+
+    env = PackagesEnv({})
+    pins = env._import_pins()
+    assert "typing-extensions" in pins
+    assert "typing_extensions" not in pins
+
+
+def test_postinstall_verify_canonicalized_lookup() -> None:
+    """dist cache holds the non-canonical name, pip output the canonical one -> must still match"""
+    env = PackagesEnv({})
+    env._dist_name_cache["fake_canon_mod"] = "My_Pkg"
+    output = "Installed 1 package in 18ms\n + My_Pkg==2.0.0\n"
+
+    def fake_imported_version(mod_name: str) -> Version | None:
+        return Version("1.0.0") if mod_name == "fake_canon_mod" else None
+
+    with (
+        patch.dict(sys.modules, {"fake_canon_mod": types.ModuleType("fake_canon_mod")}),
+        patch("cascade.executor.runner.packages._maybe_imported_version", side_effect=fake_imported_version),
+    ):
+        issues = env._postinstall_verify(output)
+
+    assert issues == [PostverifyIssue(dist_name="My_Pkg", desired_version=Version("2.0.0"), mod_issues=[("fake_canon_mod", Version("1.0.0"))])]
+
+
+def test_extend_backfills_canonicalized_name_and_skips_pip_afterwards() -> None:
+    real_version = importlib.metadata.version
+
+    def fake_version(dist_name: str) -> str:
+        return "1.5.0" if dist_name == "My_Pkg" else real_version(dist_name)
+
+    env = PackagesEnv({})
+    with (
+        patch("cascade.executor.runner.packages.run_command") as mock_run,
+        patch("cascade.executor.runner.packages.importlib.metadata.version", side_effect=fake_version),
+    ):
+        mock_run.return_value = type("R", (), {"stderr": "", "stdout": "", "returncode": 0})()
+        env.extend(["My_Pkg>=1.0"])
+        mock_run.assert_called_once()
+
+    assert env._installed["my-pkg"] == Version("1.5.0")
+    assert "My_Pkg" not in env._installed
+
+    with patch("cascade.executor.runner.packages.run_command") as mock_run2:
+        env.extend(["my-pkg>=1.0"])
+        mock_run2.assert_not_called()
+
+
+def test_check_conflicts_across_extras_and_names() -> None:
+    env = PackagesEnv({})
+    issues = env._check_conflicts(["myPlugin[A]==1.0", "myPlugin[B]==2.0"])
+    assert len(issues) == 1
+    assert "myplugin" in issues[0].because
+
+    issues = env._check_conflicts(["My_Pkg==1.0", "my-pkg>=2.0"])
+    assert len(issues) == 1
+    assert "my-pkg" in issues[0].because
+
+    # compatible variants do not conflict
+    assert env._check_conflicts(["My_Pkg==1.0", "my-pkg>=0.5", "my.pkg[x]<2"]) == []
+
+
+def test_check_conflicts_ignores_inactive_marker_and_urls() -> None:
+    env = PackagesEnv({})
+    assert env._check_conflicts(["pkg==1.0", f"pkg==2.0; {_INACTIVE_MARKER}"]) == []
+    assert env._check_conflicts(["pkg==1.0", "pkg @ https://example.com/pkg-2.0-py3-none-any.whl"]) == []
+    assert env._check_conflicts(["-e /some/path", "/some/path/foo-1.0-py3-none-any.whl", "pkg==1.0"]) == []
+    # active marker still conflicts
+    assert len(env._check_conflicts(["pkg==1.0", 'pkg==2.0; python_version >= "3"'])) == 1
+
+
+# ---------------------------------------------------------------------------
+# Tests for VENV_CACHE / VENV_OFFLINE propagation
+# ---------------------------------------------------------------------------
+
+
+def _run_extend_capture(env: PackagesEnv) -> list[str]:
+    with patch("cascade.executor.runner.packages.run_command") as mock_run:
+        mock_run.return_value = type("R", (), {"stderr": "", "stdout": "", "returncode": 0})()
+        env.extend(["totally-nonexistent-xyz==999.0.0"])
+        mock_run.assert_called_once()
+        return mock_run.call_args[0][0]
+
+
+def test_uv_env_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("VENV_CACHE", raising=False)
+    monkeypatch.delenv("VENV_OFFLINE", raising=False)
+    assert _uv_env_flags() == []
+    monkeypatch.setenv("VENV_CACHE", "/some/cache")
+    assert _uv_env_flags() == ["--cache-dir", "/some/cache"]
+    for value in ("1", "true", "TRUE", "yes", "YES"):
+        monkeypatch.setenv("VENV_OFFLINE", value)
+        assert _uv_env_flags() == ["--offline", "--cache-dir", "/some/cache"]
+    for value in ("", "0", "no", "false"):
+        monkeypatch.setenv("VENV_OFFLINE", value)
+        assert _uv_env_flags() == ["--cache-dir", "/some/cache"]
+
+
+def test_extend_passes_cache_and_offline_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VENV_CACHE", "/some/cache")
+    monkeypatch.setenv("VENV_OFFLINE", "1")
+    call_args = _run_extend_capture(PackagesEnv({}))
+    assert "--offline" in call_args
+    assert call_args[call_args.index("--cache-dir") + 1] == "/some/cache"
+
+
+def test_extend_omits_cache_and_offline_flags_when_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("VENV_CACHE", raising=False)
+    monkeypatch.delenv("VENV_OFFLINE", raising=False)
+    call_args = _run_extend_capture(PackagesEnv({}))
+    assert "--offline" not in call_args
+    assert "--cache-dir" not in call_args

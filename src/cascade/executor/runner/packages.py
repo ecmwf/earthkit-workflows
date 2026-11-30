@@ -36,6 +36,7 @@ from typing import Callable, Iterable, Literal, cast
 import orjson
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
+from packaging.utils import canonicalize_name
 from packaging.version import Version
 from typing_extensions import Self
 
@@ -133,7 +134,7 @@ def check_install_result(result: subprocess.CompletedProcess, was_clean: bool) -
 
 def _parse_pip_install(pip_output: str) -> dict[str, Version]:
     """Assumed input like: 'Using Python 3.11.8 environment at: <venv>\nResolved 1 package in 5ms\nUninstalled 1 package in 12ms\nInstalled 1 package in 18ms\n - numpy==2.4.2\n + numpy==2.4.1\n'
-    Provided output: {'numpy': '2.4.1'}"""
+    Provided output: {'numpy': '2.4.1'}. Keys are canonicalized dist names (PEP 503)."""
     rv = {}
     for line in pip_output.splitlines():
         clean_line = line.strip()
@@ -149,7 +150,7 @@ def _parse_pip_install(pip_output: str) -> dict[str, Version]:
                 version_raw = parts[1].split(" ", 1)[0]
             else:
                 version_raw = parts[1]
-            rv[parts[0]] = Version(version_raw)
+            rv[canonicalize_name(parts[0])] = Version(version_raw)
         except Exception as e:
             logger.warning(f"failed to parse package {parts[0]} version {parts[1]} due to {repr(e)}-- ignoring!")
     return rv
@@ -214,6 +215,25 @@ def _pip_index_flags(indices: Iterable[str]) -> list[str]:
         else:
             flags += ["--extra-index-url", idx]
     return flags
+
+
+def _uv_env_flags() -> list[str]:
+    """Return uv flags derived from the VENV_OFFLINE and VENV_CACHE environment variables.
+
+    Shared by the initial venv creation and the runtime installs, so that both
+    honour the same offline mode and cache location.
+    """
+    flags: list[str] = []
+    if os.environ.get("VENV_OFFLINE", "").strip().lower() in ("1", "true", "yes"):
+        flags += ["--offline"]
+    if cache_dir := os.environ.get("VENV_CACHE", ""):
+        flags += ["--cache-dir", cache_dir]
+    return flags
+
+
+def _is_marker_inactive(req: Requirement) -> bool:
+    """True if the requirement has an environment marker that evaluates to False here."""
+    return req.marker is not None and not req.marker.evaluate()
 
 
 def initial_venv_packages() -> list[str]:
@@ -306,10 +326,10 @@ class PackagesEnv(AbstractContextManager):
     def __init__(self, initial_installed: dict[str, Version], pip_indices: Iterable[str] = ()) -> None:
         self.clean = True
         self._pip_index_flags: list[str] = _pip_index_flags(pip_indices)
-        # dist_name -> version, tracks what has been installed into this venv.
+        # canonicalized dist_name -> version, tracks what has been installed into this venv.
         # Seeded from the pip output of create_venv() so that all transitive deps
         # are known upfront and _is_already_satisfied can be a pure dict lookup.
-        self._installed: dict[str, Version] = dict(initial_installed)
+        self._installed: dict[str, Version] = {canonicalize_name(name): version for name, version in initial_installed.items()}
         # module_name -> dist_name (or None if no dist found).
         # Populated lazily via _populate_dist_cache(). None entries are kept permanently:
         # modules without a dist are typically oddities and gaining a dist post-install
@@ -362,7 +382,7 @@ class PackagesEnv(AbstractContextManager):
                 pass
 
     def _import_pins(self) -> dict[str, Version]:
-        """Return {dist_name: version} for all currently imported top-level modules.
+        """Return {canonicalized dist_name: version} for all currently imported top-level modules.
 
         Version is fetched from importlib.metadata rather than module.__version__,
         because importlib.metadata gives the pip-installable dist version:
@@ -386,7 +406,7 @@ class PackagesEnv(AbstractContextManager):
             except importlib.metadata.PackageNotFoundError:
                 continue
             if not _is_ignorable_dist(dist_name, version):
-                pins[dist_name] = version
+                pins[canonicalize_name(dist_name)] = version
         return pins
 
     def _prefer_installed(self, packages: list[str]) -> list[str]:
@@ -401,24 +421,27 @@ class PackagesEnv(AbstractContextManager):
 
         for package_spec in packages:
             try:
-                parts = re.split(r"([<>=!~].*)", package_spec)
-                package = parts[0]
-                if package in import_pins:
-                    pin_version = import_pins[package]
-                    if len(parts) == 1:
-                        # bare name with no constraint -> pin to imported version
-                        result.append(f"{package}=={pin_version}")
-                    else:
-                        specifier = SpecifierSet(parts[1].strip())
-                        if pin_version in specifier:
-                            # constraint is compatible -> pin to imported version
-                            result.append(f"{package}=={pin_version}")
-                        else:
-                            # constraint conflicts with imported version -> pass through and let
-                            # _check_conflicts or post-install verify catch it
-                            logger.warning(f"will upgrade a package {package} -- may cause issues in post-verify")
-                            result.append(package_spec)
+                # NOTE raises InvalidRequirement for things like `-e /path` or bare wheel paths,
+                # which we then pass through as-is
+                req = Requirement(package_spec)
+                if req.url or _is_marker_inactive(req):
+                    # direct url cannot be rewritten to name==ver, inactive marker does not apply
+                    result.append(package_spec)
+                    continue
+                pin_version = import_pins.get(canonicalize_name(req.name))
+                if pin_version is None:
+                    result.append(package_spec)
+                # NOTE prereleases=True because the pin is what is already imported
+                elif req.specifier.contains(pin_version, prereleases=True):
+                    # no constraint or compatible constraint -> pin to imported version,
+                    # keeping extras and marker so that the extra dependencies still get installed
+                    extras_str = f"[{','.join(sorted(req.extras))}]" if req.extras else ""
+                    marker_str = f"; {req.marker}" if req.marker else ""
+                    result.append(f"{req.name}{extras_str}=={pin_version}{marker_str}")
                 else:
+                    # constraint conflicts with imported version -> pass through and let
+                    # _check_conflicts or post-install verify catch it
+                    logger.warning(f"will upgrade a package {req.name} -- may cause issues in post-verify")
                     result.append(package_spec)
             except Exception:
                 logger.warning(f"failed to discern preference for package {package_spec} -- continuing")
@@ -435,17 +458,18 @@ class PackagesEnv(AbstractContextManager):
     def _check_conflicts(self, packages: list[str]) -> list[ResolutionIssue]:
         """Pre-pip conflict detection.
 
-        Groups package specs by name and checks whether any exact == pin is
-        incompatible with another spec for the same package. Emits at most one
-        ResolutionIssue per conflicting package name.
+        Groups package specs by canonicalized name (ignoring extras) and checks whether
+        any exact == pin is incompatible with another spec for the same package. Emits
+        at most one ResolutionIssue per conflicting package name. Specs that are not
+        parseable, direct URLs, or with an inactive marker are skipped.
         """
         specs: dict[str, list[SpecifierSet]] = {}
         for pkg in packages:
             try:
-                parts = re.split(r"([<>=!~].*)", pkg)
-                name = parts[0]
-                spec = SpecifierSet(parts[1].strip()) if len(parts) > 1 else SpecifierSet("")
-                specs.setdefault(name, []).append(spec)
+                req = Requirement(pkg)
+                if req.url or _is_marker_inactive(req):
+                    continue
+                specs.setdefault(canonicalize_name(req.name), []).append(req.specifier)
             except Exception:
                 continue
 
@@ -495,9 +519,9 @@ class PackagesEnv(AbstractContextManager):
             if _is_ignorable_module(mod_name):
                 continue
             dist_name = self._dist_name_cache.get(mod_name)
-            if dist_name is None or dist_name not in installed_packages:
+            if dist_name is None or canonicalize_name(dist_name) not in installed_packages:
                 continue
-            desired_version = installed_packages[dist_name]
+            desired_version = installed_packages[canonicalize_name(dist_name)]
             mod_ver = _maybe_imported_version(mod_name)
             if mod_ver is None:
                 continue
@@ -505,7 +529,7 @@ class PackagesEnv(AbstractContextManager):
                 dist_to_issues.setdefault(dist_name, []).append((mod_name, mod_ver))
 
         return [
-            PostverifyIssue(dist_name=dist_name, desired_version=installed_packages[dist_name], mod_issues=mod_issues)
+            PostverifyIssue(dist_name=dist_name, desired_version=installed_packages[canonicalize_name(dist_name)], mod_issues=mod_issues)
             for dist_name, mod_issues in dist_to_issues.items()
         ]
 
@@ -519,6 +543,10 @@ class PackagesEnv(AbstractContextManager):
         transitive deps) and updated after every extend() call.  Packages outside that set
         (e.g. installed by uv venv itself rather than pip) will cause a single no-op pip
         invocation, after which extend() back-fills their entry so subsequent calls are free.
+
+        Specs with extras or a direct URL always return False, as _installed tracks neither
+        the activated extras nor the origin of a package, so pip must run. Specs whose marker
+        is inactive in this environment do not apply and are treated as satisfied.
         """
         for pkg_spec in packages:
             try:
@@ -531,7 +559,14 @@ class PackagesEnv(AbstractContextManager):
                     req = Requirement(pkg_spec)
                     name = req.name
 
-                installed_version = self._installed.get(name)
+                if _is_marker_inactive(req):
+                    logger.debug(f"marker of {pkg_spec!r} is not active, skipping")
+                    continue
+                if req.extras or req.url:
+                    logger.debug(f"{pkg_spec!r} has extras or direct url, will run pip")
+                    return False
+
+                installed_version = self._installed.get(canonicalize_name(name))
                 if installed_version is None:
                     logger.debug(f"package {name!r} not in installed cache, will run pip")
                     return False
@@ -566,10 +601,7 @@ class PackagesEnv(AbstractContextManager):
         logger.debug(f"installing {len(packages)} packages")
         logger.debug(f"installing packages: {','.join(packages)}")
         install_command = list(Commands.install_command)
-        if os.environ.get("VENV_OFFLINE", "") == "YES":
-            install_command += ["--offline"]
-        if cache_dir := os.environ.get("VENV_CACHE", ""):
-            install_command += ["--cache-dir", cache_dir]
+        install_command += _uv_env_flags()
         install_command += self._pip_index_flags
         install_command.extend(set(packages))
         logger.debug(f"running install command: {' '.join(install_command)}")
@@ -586,8 +618,11 @@ class PackagesEnv(AbstractContextManager):
         for pkg_spec in user_packages:
             try:
                 req = Requirement(pkg_spec)
-                if req.name not in self._installed:
-                    self._installed[req.name] = Version(importlib.metadata.version(req.name))
+                if req.url or _is_marker_inactive(req):
+                    continue
+                canonical = canonicalize_name(req.name)
+                if canonical not in self._installed:
+                    self._installed[canonical] = Version(importlib.metadata.version(req.name))
 
             except Exception:
                 pass
