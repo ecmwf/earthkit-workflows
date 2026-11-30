@@ -84,3 +84,6 @@ exclude = [
     "integration_tests/old_benchmarks/plotting.py",
     "integration_tests/old_benchmarks/image_processing.py",
 ]
+
+[tool.uv]
+exclude-newer = "1 day"
