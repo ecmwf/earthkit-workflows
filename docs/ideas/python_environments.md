@@ -58,9 +58,17 @@ ID. Tasks often declare overlapping or subset requirements, for example `{numpy>
 **Resolved environment `E` (what a worker or cache holds).** A concrete, internally consistent pinned
 `pkg==version` set. It is known directly from a lock or pinned result, without scanning
 `importlib.metadata` at runtime.
+ - Reviewer Note: The reason why we consult imported state during installs, not lock/pinned result,
+   is that a dependency _may_ be declared and installed, but not actually imported, during a task's run.
+   Given how universal and dependency-rich python packages tend to be, this is a frequent phenomenon.
+   Hence we are free to move it at runtime. If we did not so, we would end up with _more_ worker
+   restarts.
 
 **Matching by satisfaction (`E |= C`).** The question is never "is it the same environment" but
 "does `E` satisfy `C`".
+ - Reviewer Note: Note that `E |= C` is _not_ trivial to compute due to transitive packages. We
+   basically need to do a shallow pip run to produce the new environment, something we cannot afford
+   on the scheduler hot path.
 
 **Worker taints (state beyond packages).** Even with identical packages, libraries can mutate global
 process state (for example CUDA contexts or memory arenas), leaving a worker tainted until it
@@ -77,6 +85,11 @@ restart, forbidding incompatible tasks from sharing that process even when packa
   dependency closure (about 70 packages) would conflict with ML stacks. This is baseline
   compatibility, not a blanket guarantee for pickled closures and globals, so tasks must still
   declare every package they import or reference.
+    - Reviewer Note: earthkti-workflows _depends_ on cloudpickle (and a few other packages like zmq
+      or orjson). So it is part of the initial venv installation transitively. We don't consider
+      cloudpickle pinned until it is imported -- this hack is required because the earthkit-workflows
+      package consists of dependency-heavy earthkit part and thin cascade part. A possible
+      improvement is in factoring cascade out, and pinning its full stack right at the install time.
 - Soft preferences: an optional baseline lockfile or set of pins, passed to `uv` as dependency
   preferences. It biases new resolutions toward already-warm or suite-standard versions without
   failing on genuine conflicts.
@@ -100,6 +113,12 @@ The preference order below applies both to scheduler placement and to worker exe
    or switch into an immutable, read-only prebuilt venv keyed by the resolved `E`. Mutable venvs are
    never recycled across jobs: past mutable recycling caused hard-to-debug contamination. Reuse comes
    only from immutable prebuilt venvs and a shared wheel cache.
+
+- Reviewer Note: with a warm cache, venv creation is really fast -- on my device, 0.08s including
+  a numpy install, compared to 0.03s python process start. For this reason I haven't really
+  prioritized venv pre-creation or reuse, even though I agree its a legit idea. Warming the uv cache
+  is related partially, and it is nice that venv pre-creation solves it as well -- it may even be
+  that the most sensible way to warm the cache is to pre-create venvs.
 
 ### Determinism vs opportunistic cross-job reuse (policy knob)
 
@@ -131,11 +150,14 @@ needs the environment. Three composable layers:
    installs `torch` even when CPU and GPU groups share one lockfile, while compatible groups keep
    identical shared library versions.
 
+- Reviewer Note: Why would a CPU worker never download torch? It is a legit computation scenario.
+
 ### Practical packaging and uv notes
 
 - `[tool.uv] conflicts` must be declared upfront and blocks syncing conflicting groups together.
   Separate GPU and CPU into different conflict buckets if heavy ML pins should not constrain CPU
   library versions.
+  - Reviewer Note: we can't rely on external package being uv-aware -- or do I misunderstand this?
 - `uv sync` is exact by default: it removes packages outside the selected groups. Use
   `uv sync --frozen --no-default-groups --group <g>` for fresh materialisation (or for syncing the
   full accumulated set of compatible groups). Monotonic extension of a live worker must preserve what
@@ -194,6 +216,8 @@ a side effect.
 Setting an isolation group per plugin lets the host application stay plugin-free, at the price of a
 versioned RPC protocol and the need to measure interactive validation latency.
 
+- Reviewer Note: this section is a bit confusing -- does it even belong here?
+
 ## Implementation strategy and staged rollout
 
 The Environment Manager can be implemented initially as a self-contained internal module inside
@@ -233,3 +257,20 @@ standalone library later if warranted.
 4. Default policy across jobs: strict-pinned or loose `E |= C`.
 5. Taint semantics and granularity: what declares a taint, and which tasks conflict.
 6. Eviction and garbage collection for prebuilt venvs and wheel caches on shared and local storage.
+
+## Brief Thoughts (Vojta)
+- My biggest concern with this proposal overal is that it seems to ignore the computation cost
+  of resolving `E |= C` and where in spacetime it would happen. We pay it currently at the latest
+  possible time on the worker because there it has to be paid anyway. Doing it during preschedule
+  is combinatorially explosive (we don't know the assignemnt), during assign it degrades latency.
+- Given how coupled the Anemoi stack currently is, we tend to have one big task at the beginning
+  with torch dependency, and then subsequent tasks adding nothing big and being compatible by it
+  by virtue of anemoi dependency included -- so I would say "due to current graphs, priority low".
+- Concerns aside, there are many good ideas here that we should work on further. I like the most:
+  - Warming uv cache, precreating venvs to fit the expected task -- this can overlap with waiting
+    on dataset transfer and other delays!
+  - Scheduler issuing environmental commands in advance, eg resolving for the whole TaskSequence
+    at once
+  - Reducing specifier sets to a few known in advance and pre-computing `E |= C` semi-manually
+    (conceptually the same thing as `profile` of the run), allowing scheduler to make fast and
+    confident decisions during `assign`
