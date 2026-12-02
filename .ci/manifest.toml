@@ -9,21 +9,22 @@ ci-pre-commit = false
 ci-schedule = "from-dependencies+33"
 full-history = true
 
+# A pure-Python upstream, built as Release.
 [[deps]]
 repo = "ecmwf/earthkit-data"
 package = "earthkit-data"
 ref = "develop"
 compiler-inputs = []
 python-version-input = "python-version"
+build-type-input = "python-build-type"
 
-# A pure-Python upstream, built on the GitHub runner rather than in this container.
+# A pure-Python upstream, built as Release.
 [[deps]]
 repo = "ecmwf/earthkit-utils"
 package = "earthkit-utils"
 ref = "develop"
 compiler-inputs = []
 python-version-input = "python-version"
-platform-input = "python-platform"
 build-type-input = "python-build-type"
 
 [matrix.test]
@@ -38,7 +39,6 @@ platform = "ubuntu-24.04"
 cxx-compiler = "g++-13"
 c-compiler = "gcc-13"
 build-type = "RelWithDebInfo"
-python-platform = "gh-ubuntu-26.04"
 python-build-type = "Release"
 
 [[matrix.test.include]]
