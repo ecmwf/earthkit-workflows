@@ -1,15 +1,20 @@
-# Cascade system architecture
+# Cascade System Architecture
 
 Cascade is a distributed workflow runtime built around four stable components.
 This document has two parts, meant to be read together: the system structure (components, roles, communication), and the core features, ie, the design choices that shaped that structure.
 Each core feature names the components below that implement it.
+
+* *TODO*: add a glossary or unify terminology. Worker ~ Runner, Task ~ DAG Node, Job ~ Workflow, ...
+* *TODO*: for visionary parts in the Scheduler section, retain only what is implemented and migrate the parts labelled *vision* into changeSpecs
+
+## Components and Structure
 
 - **Scheduler** decides what can run next and where.
 - **Controller** drives the runtime loop and turns scheduling decisions into execution commands.
 - **Executor** runs those commands on each host and manages worker processes plus host-local data movement.
 - **Gateway** provides multi-job lifecycle management and external API.
 
-## Main runtime roles
+### Main runtime roles
 
 | Component | Sub-component | Responsibility | Typical process count |
 | --- | --- | --- | --- |
@@ -20,7 +25,7 @@ Each core feature names the components below that implement it.
 | Executor | - | Per-host runtime agent (worker lifecycle, data server, shared memory coordination) | 1 per host in the job |
 | Worker (Runner) | - | Execute task sequences in isolated worker processes | Many per executor/host |
 
-## Who launches what
+### Who launches what
 
 Startup follows this chain:
 
@@ -34,7 +39,7 @@ Startup follows this chain:
 - Each **Executor** starts host-local services (notably a data server and a shared-memory service), then starts worker runner processes.
 - **Workers** execute the task sequences that the controller assigns through the executor.
 
-## Communication model
+### Communication model
 
 Cascade is message-driven and uses asynchronous channels between roles:
 
@@ -53,7 +58,7 @@ The planes are separated as follows:
 - **Control plane**: scheduler/controller decisions, task dispatch, lifecycle and health signaling.
 - **Data plane**: dataset publication, transfer, retrieval, persistence, and host-local memory management.
 
-## Execution loop (per job)
+### Execution loop (per job)
 
 For one submitted job, the controller repeatedly:
 
@@ -63,7 +68,7 @@ For one submitted job, the controller repeatedly:
 4. consumes executor events,
 5. updates its state, until outputs are complete or a failure terminates the run.
 
-## Integration and deployment boundaries
+### Integration and deployment boundaries
 
 For platform teams and integrators, the key boundaries are:
 
@@ -74,7 +79,7 @@ For platform teams and integrators, the key boundaries are:
 
 This structure keeps scheduling logic, orchestration logic, and host execution mechanics separated, while allowing different deployment orchestrators and integration surfaces around a stable core runtime model.
 
-# Core Features
+## Core Features
 
 This section explains selected core features in Cascade that distinguish it from other workload executors.
 It was written with these purposes:
@@ -85,7 +90,7 @@ It was written with these purposes:
 
 Each feature is described in the same order: what Cascade does, where to find it in the code, and then, where useful, what other engines do and what the trade-offs are.
 
-## Heterogeneous environment
+### Heterogeneous environment
 
 **What Cascade does.**
 Any pip install can be requested per *DAG node*, giving maximum flexibility.
@@ -107,7 +112,7 @@ It is also a barrier when minimizing the venv/image size by downloading bulkier 
 Users can make a broken DAG, such as declaring a node with `numpy<2` and a node with `numpy>=2`, and expecting the serde to work correctly.
 However, we tend to use stable data contracts and formats, so this is not expected to be a major problem.
 
-## Shared Memory
+### Shared Memory
 
 **What Cascade does.**
 Datasets live in `multiprocessing.shared_memory` from the python standard library (dubbed "POSIX style").
@@ -139,7 +144,7 @@ This is not intended for dynamic message exchange between two coupled tasks in t
 Our workflows handle this using e.g. `nccl`, `gloo` or `mpi`.
 Cascade does not handle or enforce those, except for providing the group's addresses to each member when some nodes in the DAG are flagged as a so-called "gang", to facilitate the communication bootstrapping.
 
-## Generator Tasks
+### Generator Tasks
 
 **What Cascade does.**
 DAG nodes can publish outputs while they still run, and the scheduler reacts not to DAG node completion, but to every single dataset publication.
@@ -154,7 +159,7 @@ Such an ML model cannot be decomposed into separate nodes, as it is auto-regress
 Some of the other solutions allow implementing this using agent concepts, but we find agents an impractical abstraction.
 They fit well the role of a long-lived entity with an arbitrary number of message-like inputs and outputs, whereas we deal with a regular DAG node that just has more outputs, published gradually.
 
-## Sophisticated Scheduling
+### Sophisticated Scheduling
 
 **What Cascade does.**
 The scheduler combines static analysis of the whole DAG with dynamic reaction to runtime events.
@@ -165,13 +170,13 @@ The three subsections below describe individual aspects.
 The utilization of Profile information is minimal, the Scheduler does not take environment (required python packages) reconciliations into account, it cannot e.g. reuse loaded model weights to give a "dedicated inference service" behaviour when needed, etc.
 Read this section as partially visionary still.
 
-### Lookahead
+#### Lookahead
 Cascade is intended for non-interactive DAG execution, where the whole DAG is known in advance, including information such as whether a particular DAG node needs a GPU or not.
 The scheduler utilizes this information, trying for example to assign parents of a GPU-requiring DAG node to a GPU-powered host even if those parents don't need a GPU themselves, to reduce the amount of cross-host transfers.
 Datasets are never broadcast.
 Each is transferred only to where it is needed, and in time prior to the actual computation starting.
 
-### Profile-Awareness
+#### Profile-Awareness
 In addition to the DAG being known in advance, we also know that the resource requirements (memory, cpu time) will remain more or less stable.
 That is given by the domain: forecasts today operate on the same volume of data and with the same computation as they will do tomorrow.
 The data themselves obviously change, and model weights may potentially too, but the shape is constant, at least between major version release cycles.
@@ -187,7 +192,7 @@ Workflows from other domains may have varying data amounts influencing their str
 For example, a job that counts webpage visits has a very different profile and shape over time.
 This Cascade feature would then bring no advantage.
 
-### Task Fusing
+#### Task Fusing
 Consider a simple DAG which is just a path.
 In this case, there is no better workload executor than a `for` loop.
 Cascade aims to get closer to this ideal state by fusing tasks, that is, bundling multiple DAG nodes into a single `for`-loop executable package.
@@ -203,7 +208,7 @@ The publish-multiple-outputs feature from the Generator Tasks section facilitate
 This leads to healthy scheduling patterns where long sequential data-heavy paths are executed by individual hosts, with occasional interchange or synchronization if the DAG is particularly interconnected or branching.
 We are not aware of other solutions implementing this optimization, but it is rather important for us.
 
-## ZMQ
+### ZMQ
 
 **What Cascade does.**
 ZMQ is the communication layer.

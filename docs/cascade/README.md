@@ -14,6 +14,9 @@ This directory documents it for three personas:
 | [development/changeSpecs/](./development/changeSpecs/) | - | read | - |
 | [tutorials/jobBuilding/](./tutorials/jobBuilding/readme.md) | - | - | read |
 
-`architecture.md` covers both the system structure and the core design features, and should be read in full by everybody.
-`development/vent.md` collects issues noticed in passing during development.
-`development/changeSpecs/` holds loose design proposals and may contain ideas that are not planned.
+* `architecture.md` covers both the system structure and the core design features, and should be read in full by everybody.
+* *TODO*: we are missing Operator guidelines
+* *TODO*: we are missing Developer onboarding journey
+* *TODO*: our user tutorials are suboptimal, we lack any troubleshooting/debugging tutorials
+* `development/vent.md` collects issues noticed in passing during development.
+* `development/changeSpecs/` holds loose design proposals and may contain ideas that are not planned.
