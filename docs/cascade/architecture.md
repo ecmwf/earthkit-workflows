@@ -1,6 +1,8 @@
 # Cascade system architecture
 
-Cascade is a distributed workflow runtime built around four stable components:
+Cascade is a distributed workflow runtime built around four stable components.
+This document has two parts, meant to be read together: the system structure (components, roles, communication), and the core features, ie, the design choices that shaped that structure.
+Each core feature names the components below that implement it.
 
 - **Scheduler** decides what can run next and where.
 - **Controller** drives the runtime loop and turns scheduling decisions into execution commands.
@@ -9,42 +11,44 @@ Cascade is a distributed workflow runtime built around four stable components:
 
 ## Main runtime roles
 
-| Role | Responsibility | Typical process count |
-| --- | --- | --- |
-| Gateway | Accept job submissions, start jobs, expose progress/results API | 1 per deployment/control plane |
-| Controller | Per-job orchestration loop (schedule, dispatch, react to events) | 1 per job |
-| Executor | Per-host runtime agent (worker lifecycle, data server, shared memory coordination) | 1 per host in the job |
-| Worker (Runner) | Execute task sequences in isolated worker processes | Many per executor/host |
-| Bridge | Controller-side communication adapter to all executors | In-controller component |
+| Component | Sub-component | Responsibility | Typical process count |
+| --- | --- | --- | --- |
+| Gateway | - | Accept job submissions, start jobs, expose progress/results API | 1 per deployment/control plane |
+| Controller | - | Per-job orchestration loop (schedule, dispatch, react to events) | 1 per job |
+| Controller | Scheduler | Decides what can run next and where | In-controller component |
+| Controller | Bridge | Communication adapter to all executors | In-controller component |
+| Executor | - | Per-host runtime agent (worker lifecycle, data server, shared memory coordination) | 1 per host in the job |
+| Worker (Runner) | - | Execute task sequences in isolated worker processes | Many per executor/host |
 
 ## Who launches what
 
-At a high level, startup follows this chain:
+Startup follows this chain:
 
 `Gateway -> job process -> Controller + Executors -> Workers`
 
-- **Gateway** can start jobs in multiple ways:
+- **Gateway** starts jobs in one of three ways:
   - locally,
   - via Slurm wrappers,
-  - via an external launcher path, possibly utilizing ssh connection.
-- A **job process** runs the controller-side orchestration and starts/joins executor processes depending on deployment mode.
-- Each **Executor** starts host-local services (notably a data server and shared-memory service), then starts worker runner processes.
-- **Workers** execute task sequences assigned by the controller through the executor.
+  - via an external launcher, possibly over an ssh connection.
+- A **job process** runs the controller-side orchestration. Depending on the deployment mode, it either starts the executor processes itself or waits for externally started executors to join.
+- Each **Executor** starts host-local services (notably a data server and a shared-memory service), then starts worker runner processes.
+- **Workers** execute the task sequences that the controller assigns through the executor.
 
-## Communication model (interrelations)
+## Communication model
 
 Cascade is message-driven and uses asynchronous channels between roles:
 
-- **Gateway <-> clients**: request/response API for submit, progress, result retrieval, cleanup, shutdown.
-- **Controller -> Executors**: control commands (task sequences, purge, transmit/persist/retrieve instructions via bridge routing).
-- **Executors -> Controller**: events and health/failure messages (dataset published, transfer confirmations, task/executor failures, lifecycle events).
-- **Controller -> Gateway**: job progress and output publication reports (when gateway-managed submission is used).
-- **Executor internal**:
-  - executor main loop coordinates workers and control-plane messages,
-  - data server handles bulk dataset transport/persist/retrieve paths,
-  - workers execute callables and publish outputs/events back to executor/controller flow.
+| From | To | Content | Plane |
+| --- | --- | --- | --- |
+| Client | Gateway | Request/response API: submit, progress, result retrieval, cleanup, shutdown | Control |
+| Controller | Executors | Commands: task sequences, purge, transmit/persist/retrieve instructions (routed via the bridge) | Control |
+| Executors | Controller | Events and health/failure messages: dataset published, transfer confirmations, task/executor failures, lifecycle events | Control |
+| Controller | Gateway | Job progress and output publication reports (when gateway-managed submission is used) | Control |
+| Executor main loop | Workers, data server | Coordination of workers and control-plane messages | Control |
+| Data server | Executors, shared memory | Bulk dataset transport, persist and retrieve | Data |
+| Workers | Executor, Controller | Outputs and events from executed callables | Data and control |
 
-A practical separation is:
+The planes are separated as follows:
 
 - **Control plane**: scheduler/controller decisions, task dispatch, lifecycle and health signaling.
 - **Data plane**: dataset publication, transfer, retrieval, persistence, and host-local memory management.
@@ -53,11 +57,11 @@ A practical separation is:
 
 For one submitted job, the controller repeatedly:
 
-1. reads environment and precomputed schedule context,
-2. asks scheduler for next assignments,
-3. dispatches assignments through the bridge to executors,
-4. consumes executor events (task/data progress, completions, failures),
-5. updates scheduling/execution state until outputs are complete or a failure terminates the run.
+1. reads the environment and the precomputed schedule context,
+2. asks the scheduler for the next assignments,
+3. dispatches them through the bridge,
+4. consumes executor events,
+5. updates its state, until outputs are complete or a failure terminates the run.
 
 ## Integration and deployment boundaries
 
@@ -79,114 +83,143 @@ It was written with these purposes:
  - for developers, as a reminder what must be preserved at high level,
  - for architects and decision makers, to allow for an informed high level comparison with alternatives.
 
+Each feature is described in the same order: what Cascade does, where to find it in the code, and then, where useful, what other engines do and what the trade-offs are.
+
 ## Heterogeneous environment
-When we are running a DAG, individual nodes are executed in different processes, possibly on different hosts.
-As those serialize and deserialize objects to facilitate data flow from sources to sink, it is imperative that the environments (python venvs) are compatible.
-Other solutions reach this by enforcing the same docker image, or the same virtual env, being used for a particular DAG or even for the lifetime of a cluster.
 
-This, however, poses a barrier -- for example, if we want to run a DAG with multiple ML models (whether ensemble or coupled), each trained with a different version of libraries.
-Or if we want to minimize the venv/image size, and download some bulkier libraries (like torch) only when needed.
+**What Cascade does.**
+Any pip install can be requested per *DAG node*, giving maximum flexibility.
+Technically, all processes on a given host are launched with one (parent) venv, but can run `uv pip install --prefix {temporary_directory_per_node}` and have that temporary directory added to `sys.path`.
+Given `uv`'s ability to create `venv`s at a fast pace and to hardlink cached dependencies, the overhead is negligible.
+In many cases, such as numpy or arrow, serde does not rely on pickling but passes the underlying buffers.
+This gives additional performance, in combination with the Shared Memory section.
 
-We chose a solution of allowing any pip install per *DAG node*, thus giving maximum flexibility.
-This is technically done by all processes on a given host being launched with one (parent) venv, but able to run `uv pip install --prefix {temporary_directory_per_node}`, and having that temporary directory added to `sys.path`.
-Given `uv`'s ability to create `venv`s at fast pace as well as hardlinking cached dependencies, this gives a very negligible overhead.
-See `cascade.executor.runner.package` for technical details.
+**Code pointer.** Component: Executor (worker runner). See `cascade.executor.runner.package`.
 
-This of course gives the users the option to make a broken DAG, such as declaring a node with `numpy<2` and a node with `numpy>=2`, and expecting the serde to work correctly.
-However, we tend to use stable data contracts and formats, so don't expect this to be a major problem.
-Additionally, in many cases such as numpy or arrow we don't rely on pickling/unpickling, but instead pass the underlying buffers -- this gives us additional performance (in combination with the following section on Shared Memory).
+**Other engines.**
+When a DAG is running, individual nodes are executed in different processes, possibly on different hosts.
+Those serialize and deserialize objects to facilitate data flow from sources to sinks, so the environments (python venvs) must be compatible.
+Other solutions ensure this by enforcing the same docker image, or the same virtual env, for a particular DAG or even for the lifetime of a cluster.
+This is a barrier, for example, when running a DAG with multiple ML models (whether ensemble or coupled), each trained with a different version of libraries.
+It is also a barrier when minimizing the venv/image size by downloading bulkier libraries (like torch) only when needed.
+
+**Trade-offs.**
+Users can make a broken DAG, such as declaring a node with `numpy<2` and a node with `numpy>=2`, and expecting the serde to work correctly.
+However, we tend to use stable data contracts and formats, so this is not expected to be a major problem.
 
 ## Shared Memory
-An ideally paralellizable job has the data separable into disjoint partitions such that each compute requires exactly one partition.
-Other solutions perform best when the DAGs in question are consisting primarily of bunch of ideally paralellizable jobs, interleaved with some shuffles or partition coalescing.
 
-However, we find that our tasks often don't have this property.
-To put very crudely, we can't separate the globe into e.g. continents and forecast weather per continent -- everything relates to everything.
-Thus, very often we have DAG nodes that are computationally independent but that require the exact same data.
+**What Cascade does.**
+Datasets live in `multiprocessing.shared_memory` from the python standard library (dubbed "POSIX style").
+There is a single copy of a dataset in the RAM of the host, accessible by all processes without any locking, as read-only access is enforced.
 
-Due to the (current) nature of python, most solutions are paralellizing by spawning a number of processes (in the order of CPU cores) and then distributing data among them.
-If we were to do that, we risk having a dataset in RAM as many times as there are CPU cores, asking for an Out-of-Memory ticket to coredump.
-Instead, we utilize `multiprocessing.shared_memory` from python standard library (dubbed "POSIX style").
-This allows us to have a single copy of a dataset in the RAM of the host, accessible by all processes, without any locking (as we enforce read-only).
+This has further advantages.
+Firstly, data can pass from one DAG node to another (on the same host or a different one) without bothering the producer for long.
+The producer writes to shared memory and continues with other computations, while the Cascade agent handles the transfer to a different host.
+The DAG node thus does not need to live longer than needed, for example to retry the data sending or to wait for the co-located process to start and acknowledge reception.
+Secondly, it gives additional robustness: processes calculating DAG nodes can crash for e.g. OOM reasons, but no important data is lost, because the data remain persisted in shared memory.
 
-This has other advantages.
-Firstly, it allows us to pass data from one DAG node to another (whether on the same host or a different one) without bothering the producer DAG node for long.
-It simply writes to shared memory and continues with other computations, while cascade agent handles the data transfer to a different host.
-The DAG node thus does need to live longer than needed to just e.g. retry the data sending, waiting for the co-located process to start and ack recepetion, etc.
-Secondly, it gives us additional robustness -- processes calculating DAG nodes can crash for e.g. OOM reasons.
-But no important data is lost with any process crash, because the data remain persisted in the shared memory.
+The shared memory occupation is managed, moving data to disk if under pressure (a smarter solution would perhaps utilize kernel swapping implicitly).
+This only prevents future OOMs and is not meant for checkpointing.
 
-We additionally manage the shared memory occupation, moving to disk if under pressure (a smarter solution would perhaps utilize kernel swapping implicitly).
-But that's just to prevent future OOMs, not to facilitate checkpointing.
+**Code pointer.** Component: Executor (shared-memory service). See `cascade.shm`.
+**NOTE**: Sharing GPU memory is currently not possible, but support is planned.
 
-Note that this is not intended for dynamic message exchange between two coupled tasks in the MPI style -- for that it would not perform.
-Our workflows handle this using eg `nccl`, `gloo` or `mpi` -- but those are not really handled or enforced by Cascade, except for providing the group's addresses to each member when you flag some nodes in the DAG as a so-called "gang", to facilitate the communication bootstrapping.
+**Other engines.**
+An ideally parallelizable job has the data separable into disjoint partitions such that each computation requires exactly one partition.
+Other solutions perform best when the DAGs consist primarily of a bunch of ideally parallelizable jobs, interleaved with some shuffles or partition coalescing.
+Our tasks often don't have this property.
+To put it very crudely, we can't separate the globe into e.g. continents and forecast weather per continent, since everything relates to everything.
+Very often we have DAG nodes that are computationally independent but require the exact same data.
+Due to the (current) nature of python, most solutions parallelize by spawning a number of processes (in the order of CPU cores) and then distributing data among them.
+That risks having a dataset in RAM as many times as there are CPU cores, asking for an Out-of-Memory ticket to coredump.
 
-For technical details, see `cascade.shm`.
-
-**NOTE**: Currently, it is not possible to share GPU memory -- but support for that is planned in the future.
+**Trade-offs.**
+This is not intended for dynamic message exchange between two coupled tasks in the MPI style, where it would not perform.
+Our workflows handle this using e.g. `nccl`, `gloo` or `mpi`.
+Cascade does not handle or enforce those, except for providing the group's addresses to each member when some nodes in the DAG are flagged as a so-called "gang", to facilitate the communication bootstrapping.
 
 ## Generator Tasks
-Other solutions are based on the premise of "at the end of each DAG node, its output is collected and provided to its DAG children".
-However, we often have ML models which generate a number of outputs (such as forecasts for 1, 2, 3, ... days), and each of their outputs can be consumed by a single DAG node as an independent data partition.
-We cannot de-serialize such ML model (as it is auto-regressive in essence), but we would like to start the downstream tasks as soon as possible.
 
-We thus allow our DAG nodes to publish outputs while they still run, and have scheduler react not to DAG node completion, but to every single dataset publication.
+**What Cascade does.**
+DAG nodes can publish outputs while they still run, and the scheduler reacts not to DAG node completion, but to every single dataset publication.
+Downstream tasks can thus start as soon as possible.
 
-Some of the other solutions allow implementation of this using agent concepts -- but we find agents an impractical abstractions.
-They fit well a role of a long-lived entity with arbitrary number of message-like inputs and outputs, whereas we deal with a regular DAG node -- it just has more outputs, and with gradual publishing.
+**Code pointer.** Components: Worker (publishing), Executor and Controller (event propagation), Scheduler (reaction).
+
+**Other engines.**
+Other solutions are based on the premise that at the end of each DAG node, its output is collected and provided to its DAG children.
+However, we often have ML models which generate a number of outputs (such as forecasts for 1, 2, 3, ... days), and each output can be consumed by a single DAG node as an independent data partition.
+Such an ML model cannot be decomposed into separate nodes, as it is auto-regressive in essence.
+Some of the other solutions allow implementing this using agent concepts, but we find agents an impractical abstraction.
+They fit well the role of a long-lived entity with an arbitrary number of message-like inputs and outputs, whereas we deal with a regular DAG node that just has more outputs, published gradually.
 
 ## Sophisticated Scheduling
-All technical details for the following sections can be found in `cascade.scheduler` module.
 
-**Caveat**: the Scheduler is still far from where we would like it to be. The utilization of Profile information is minimal, the Scheduler does not take environment (required python packages) reconciliations into account, it cannot e.g. reuse loaded model weights to give a "dedicated inference service" behaviour when needed, etc. Read this section as partially visionary still.
+**What Cascade does.**
+The scheduler combines static analysis of the whole DAG with dynamic reaction to runtime events.
+The three subsections below describe individual aspects.
+
+**Code pointer.** Component: Scheduler. See the `cascade.scheduler` module, which holds all technical details for the following subsections.
+**NOTE**: The Scheduler is still far from where we would like it to be.
+The utilization of Profile information is minimal, the Scheduler does not take environment (required python packages) reconciliations into account, it cannot e.g. reuse loaded model weights to give a "dedicated inference service" behaviour when needed, etc.
+Read this section as partially visionary still.
 
 ### Lookahead
 Cascade is intended for non-interactive DAG execution, where the whole DAG is known in advance, including information such as whether a particular DAG node needs a GPU or not.
-We utilize the information in the scheduler, trying for example to assign parents of a GPU-requiring DAG node to a GPU-powered host even if those parents don't need a GPU themselves, to reduce the amount of cross-host transfers.
-We also never need to broadcast datasets -- we only transfer dataset to where it is needed, and in time prior to actual computation starting.
+The scheduler utilizes this information, trying for example to assign parents of a GPU-requiring DAG node to a GPU-powered host even if those parents don't need a GPU themselves, to reduce the amount of cross-host transfers.
+Datasets are never broadcast.
+Each is transferred only to where it is needed, and in time prior to the actual computation starting.
 
 ### Profile-Awareness
 In addition to the DAG being known in advance, we also know that the resource requirements (memory, cpu time) will remain more or less stable.
-That is again given to us by the domain -- forecasts today operate on the same volume of data and with the same computation as they will do tomorrow.
+That is given by the domain: forecasts today operate on the same volume of data and with the same computation as they will do tomorrow.
 The data themselves obviously change, and model weights may potentially too, but the shape is constant, at least between major version release cycles.
 
-The scheduler can utilize this in multiple ways.
-Firstly, we can make a guess when a particular computation on a host will finish, decide what the next task will be, and start sending datasets (if they are on a different hosts) in advance -- this was already mentioned in the previous section.
-Secondly, we can tell whether a particular host would handle a given computation in terms of RAM capacity, and thus can prevent an OOM.
+The scheduler utilizes this in multiple ways.
+Firstly, it can guess when a particular computation on a host will finish, decide what the next task will be, and start sending datasets (if they are on a different host) in advance, as mentioned in the Lookahead section.
+Secondly, it can tell whether a particular host would handle a given computation in terms of RAM capacity, and thus prevent an OOM.
 
-Our scheduler is actually a combination of a static one (we analyze the DAG structure and profile information once, before any execution starts) and a dynamic one (to account for variance in network traffic speed, noisy neighbour effects, et cetera).
-What can get precomputed will be, but we know well that no profile can be fully trusted.
+The scheduler is a combination of a static one (the DAG structure and profile information are analyzed once, before any execution starts) and a dynamic one (to account for variance in network traffic speed, noisy neighbour effects, et cetera).
+What can be precomputed will be, but no profile can be fully trusted.
 
-Workflows from other domain may have varying data amounts influencing their structures -- a job that counts webpage visits has a very different profile and shape over time.
-This Cascade feature would then bring no adavantage.
+Workflows from other domains may have varying data amounts influencing their structures.
+For example, a job that counts webpage visits has a very different profile and shape over time.
+This Cascade feature would then bring no advantage.
 
 ### Task Fusing
-Let's imagine a simple DAG which is just a path.
-In this case, there is no better workload executor than `for` cycle.
-We aim to get closer to this ideal state by fusing tasks, that is, bundle multiple DAG nodes into a single `for`-cycle executable package.
-This minimizes the amount of scheduler-executor messages as well as reduces pressure on the shared memory system.
+Consider a simple DAG which is just a path.
+In this case, there is no better workload executor than a `for` loop.
+Cascade aims to get closer to this ideal state by fusing tasks, that is, bundling multiple DAG nodes into a single `for`-loop executable package.
+This minimizes the amount of scheduler-executor messages and reduces pressure on the shared memory system.
+It also allows keeping data on the GPU across DAG nodes.
+As our DAG nodes are rather fine-grained (think thousands of nodes), without this optimization the majority of time would be spent on GPU back-and-forth.
 
-We don't however apply only simple edge contractions.
-Instead, we seach for heaviest (in terms of data volume) source-sink paths in the DAG, and mark those as fuseable entities for the scheduler to pick.
+Fusing is not limited to simple edge contractions.
+Instead, the heaviest (in terms of data volume) source-sink paths in the DAG are searched for and marked as fuseable entities for the scheduler to pick.
 During execution, the scheduler *may* decide to fuse those, depending on other input availability and output requirements.
-We utilize the publish-multiple-outputs feature we introduced in the "Generators" section to facilitate fusing even when an output of some DAG node in the middle of the fused path is required by other DAG nodes.
+The publish-multiple-outputs feature from the Generator Tasks section facilitates fusing even when an output of some DAG node in the middle of the fused path is required by other DAG nodes.
 
-This leads to healthy scheduling patterns where we observe long sequential data-heavy paths executed by individual hosts, with occassional interchange or synchronization happening if the DAG is particularly interconnected or branching.
-
-We are not aware of other solutions implementing this optimization -- but it is rather important for us.
-Note lastly that this allows us to keep data in GPU across DAG nodes.
-As our DAG nodes are rather fine-grained (think thousands of nodes), without this optimization the majority of time would be spend on the GPU back-and-forth.
+This leads to healthy scheduling patterns where long sequential data-heavy paths are executed by individual hosts, with occasional interchange or synchronization if the DAG is particularly interconnected or branching.
+We are not aware of other solutions implementing this optimization, but it is rather important for us.
 
 ## ZMQ
-We chose ZMQ as our communication layer of choice, giving us better performance than for example http would.
-However, we perceive the biggest advantage in the design it enables: there is no blocking communication whatsoever, only sending messages and commands, and threads polling multiple sockets.
-And that comes without any requirement like distinguish whether a function is `async` or not.
-Refactoring the communication topology or patterns is relatively easy, as any coupling is very low -- we have done so multiple times already.
-And both scheduler and executors allow naturally for a reactive design.
-There is no distinction between how the scheduler, the executor agent (one per host that manages the shared memory data and distribution), and the individual executing processes (many per each host) communicate -- all of them message for _all_ mutual communication, and the implementation of ZMQ handles which of the tcp/ipc/inproc routes is chosen.
-Lastly, ZMQ frames allow us for low-memory-overhead transfer of large datasets -- if done naively, a dataset may live in memory up to three times when being transfered (once in executor, once in shared memory, once in ZMQ), whereas we manage one copy plus a single-frame overhead.
 
+**What Cascade does.**
+ZMQ is the communication layer.
+There is no blocking communication whatsoever, only sending messages and commands, and threads polling multiple sockets.
+This comes without any requirement to distinguish whether a function is `async` or not.
+Scheduler and executors thus allow naturally for a reactive design.
+
+All of the scheduler, the executor agent (one per host, managing the shared memory data and distribution), and the individual executing processes (many per host) use messages for _all_ mutual communication.
+There is no distinction in how they communicate, and the ZMQ implementation handles which of the tcp/ipc/inproc routes is chosen.
+Refactoring the communication topology or patterns is relatively easy, as any coupling is very low, and we have done so multiple times already.
+
+ZMQ frames allow low-memory-overhead transfer of large datasets.
+Done naively, a dataset may live in memory up to three times when being transferred (once in executor, once in shared memory, once in ZMQ), whereas we manage one copy plus a single-frame overhead.
+
+**Code pointer.** Component: all, via the communication layer. See `cascade.executor.comms`.
+
+**Other engines.**
+ZMQ gives better performance than, for example, http.
 Other solutions use for example Tornado, but we found ZMQ more performant and stable.
-
-For technical details, see `cascade.executor.comms`.
