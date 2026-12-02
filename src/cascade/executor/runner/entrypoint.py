@@ -29,7 +29,7 @@ from cascade.executor.msg import (
     WorkerShutdown,
 )
 from cascade.executor.runner.memory import Memory
-from cascade.executor.runner.packages import PackagesEnv, PkgInstallException
+from cascade.executor.runner.packages import PackagesEnv, PackageTracker, PkgInstallException
 from cascade.executor.runner.runner import run
 from cascade.executor.runner.setup import RunnerContext, WorkerSetup, load_runner_ctx_from_shm
 from cascade.low.core import DatasetId, TaskId, WorkerId, type_dec
@@ -162,7 +162,7 @@ def entrypoint(workerSetup: WorkerSetup, runnerContext: RunnerContext) -> None:
 
     with (
         Memory(runnerContext.callback, workerSetup.workerId) as memory,
-        PackagesEnv({k: Version(v) for k, v in workerSetup.initial_installed.items()}, runnerContext.pip_indices) as pckg,
+        PackagesEnv(PackageTracker.from_strs(workerSetup.initial_installed), runnerContext.pip_indices) as pckg,
     ):
         label("host", workerSetup.workerId.host)
         label("worker", repr(workerSetup.workerId))

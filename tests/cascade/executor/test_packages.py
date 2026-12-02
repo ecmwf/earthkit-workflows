@@ -1,11 +1,18 @@
+import importlib.metadata
 import re
+import sys
+import types
+from pathlib import Path
 from unittest.mock import patch
 
+import packaging
 import pytest
+import typing_extensions
 from packaging.version import Version
 
 from cascade.executor.runner.packages import (
     PackagesEnv,
+    PackageTracker,
     PostverifyIssue,
     ResolutionIssue,
     _is_ignorable_dist,
@@ -43,12 +50,12 @@ def test_run_command() -> None:
 
 def test_parse_pip_install() -> None:
     assumed = "Using Python 3.11.8 environment at: <venv>\nResolved 1 package in 5ms\nUninstalled 1 package in 12ms\nInstalled 1 package in 18ms\n - numpy==2.4.2\n + numpy==2.4.1\n"
-    expected = {"numpy": Version("2.4.1")}
+    expected = PackageTracker({"numpy": Version("2.4.1")})
     assert _parse_pip_install(assumed) == expected, "failed to parse assumed uv output"
     import numpy
 
     actual = run_command(["uv", "pip", "install", f"numpy=={numpy.__version__}"], lambda e: check_install_result(e, True)).stderr
-    expected = {}
+    expected = PackageTracker()
     assert _parse_pip_install(actual) == expected, "failed to parse actual uv output"
     # TODO it would be nice to actually do some pip install here, but im reluctant to do that in a unit test. Some for test_postinstall_verify
 
@@ -70,7 +77,7 @@ def test_maybe_imported_version() -> None:
 def test_postinstall_verify() -> None:
     import numpy
 
-    env = PackagesEnv({})
+    env = PackagesEnv()
     goodie = "Using Python 3.11.8 environment at: <venv>\nResolved 1 package in 5ms\nUninstalled 1 package in 12ms\nInstalled 1 package in 18ms\n - numpy==2.4.2\n + numpy=={numpy.__version__}\n"
     issues = env._postinstall_verify(goodie)
     assert not issues
@@ -86,7 +93,7 @@ def test_prefer_installed() -> None:
     import packaging
     import pytest
 
-    env = PackagesEnv({})
+    env = PackagesEnv()
     assert set(env._prefer_installed(["numpy"])) >= {
         f"numpy=={numpy.__version__}",
         f"packaging=={packaging.__version__}",
@@ -104,7 +111,7 @@ def test_prefer_installed() -> None:
 def test_check_conflicts() -> None:
     import numpy
 
-    env = PackagesEnv({})
+    env = PackagesEnv()
 
     # No conflict: single package
     assert env._check_conflicts([f"numpy=={numpy.__version__}"]) == []
@@ -152,11 +159,11 @@ def test_import_pins_includes_imported_modules() -> None:
     import numpy
     import packaging
 
-    env = PackagesEnv({})
+    env = PackagesEnv()
     pins = env._import_pins()
 
     assert "numpy" in pins
-    assert pins["numpy"] == Version(str(pins["numpy"]))  # is a valid Version
+    assert isinstance(pins.maybe_version("numpy"), Version)
     assert "packaging" in pins
 
     # Our own editable install should be excluded (dev/local version)
@@ -166,7 +173,7 @@ def test_import_pins_includes_imported_modules() -> None:
 def test_dist_name_cache_is_populated() -> None:
     import numpy
 
-    env = PackagesEnv({})
+    env = PackagesEnv()
     # Before any call, cache is empty
     assert "numpy" not in env._dist_name_cache
 
@@ -184,9 +191,9 @@ def test_dist_name_cache_is_populated() -> None:
 
 def _make_env_with_cache(*specs: tuple[str, str]) -> PackagesEnv:
     """Create a PackagesEnv whose _installed cache is pre-populated with (name, version) pairs."""
-    env = PackagesEnv({})
+    env = PackagesEnv()
     for name, ver in specs:
-        env._installed[name] = Version(ver)
+        env._installed.add(name, Version(ver))
     return env
 
 
@@ -230,7 +237,7 @@ def test_is_already_satisfied_multiple_one_fails() -> None:
 
 
 def test_is_already_satisfied_not_installed() -> None:
-    env = PackagesEnv({})
+    env = PackagesEnv()
     # A package that almost certainly does not exist in this venv
     assert not env._is_already_satisfied(["totally-nonexistent-xyz-package"])
 
@@ -239,7 +246,7 @@ def test_is_already_satisfied_not_in_cache_returns_false() -> None:
     """Packages not in _installed are not satisfied — no importlib fallback."""
     import numpy
 
-    env = PackagesEnv({})
+    env = PackagesEnv()
     # numpy is NOT in env._installed (we did not add it manually)
     assert "numpy" not in env._installed
     # Without the importlib fallback, _is_already_satisfied returns False for anything not cached
@@ -259,7 +266,7 @@ def test_extend_skips_pip_when_already_satisfied() -> None:
 
 def test_extend_calls_pip_when_not_satisfied() -> None:
     """When a spec is NOT satisfied, extend() must still invoke pip (and may fail)."""
-    env = PackagesEnv({})
+    env = PackagesEnv()
     with patch("cascade.executor.runner.packages.run_command") as mock_run:
         # Simulate pip returning empty stderr (no-op install) so extend() completes cleanly
         mock_run.return_value = type("R", (), {"stderr": "", "stdout": "", "returncode": 0})()
@@ -271,7 +278,7 @@ def test_extend_backfills_installed_after_noop_pip() -> None:
     """After a no-op pip run, the requested package should be added to _installed."""
     import numpy
 
-    env = PackagesEnv({})
+    env = PackagesEnv()
     assert "numpy" not in env._installed
 
     with patch("cascade.executor.runner.packages.run_command") as mock_run:
@@ -280,7 +287,7 @@ def test_extend_backfills_installed_after_noop_pip() -> None:
 
     # Back-fill: numpy should now be in _installed even though pip reported no changes
     assert "numpy" in env._installed
-    assert env._installed["numpy"] == Version(numpy.__version__)
+    assert env._installed.maybe_version("numpy") == Version(numpy.__version__)
 
     # Subsequent call should skip pip entirely
     with patch("cascade.executor.runner.packages.run_command") as mock_run2:
@@ -323,7 +330,7 @@ def test_pip_index_flags_relative_path_treated_as_url() -> None:
 
 def test_extend_includes_index_flags_in_pip_call(tmp_path) -> None:
     """When pip_indices are set, extend() must include them in the pip command."""
-    env = PackagesEnv({}, pip_indices=(str(tmp_path), "https://test.pypi.org/simple/"))
+    env = PackagesEnv(pip_indices=(str(tmp_path), "https://test.pypi.org/simple/"))
     with patch("cascade.executor.runner.packages.run_command") as mock_run:
         mock_run.return_value = type("R", (), {"stderr": "", "stdout": "", "returncode": 0})()
         env.extend(["totally-nonexistent-xyz==999.0.0"])
@@ -337,7 +344,7 @@ def test_extend_includes_index_flags_in_pip_call(tmp_path) -> None:
 
 def test_extend_no_index_flags_when_empty() -> None:
     """When pip_indices is empty, no index flags appear in the pip command."""
-    env = PackagesEnv({})
+    env = PackagesEnv()
     with patch("cascade.executor.runner.packages.run_command") as mock_run:
         mock_run.return_value = type("R", (), {"stderr": "", "stdout": "", "returncode": 0})()
         env.extend(["totally-nonexistent-xyz==999.0.0"])
@@ -345,3 +352,193 @@ def test_extend_no_index_flags_when_empty() -> None:
         call_args = mock_run.call_args[0][0]
         assert "--find-links" not in call_args
         assert "--extra-index-url" not in call_args
+
+
+# ---------------------------------------------------------------------------
+# Tests for extras, direct urls, markers and name canonicalization
+# ---------------------------------------------------------------------------
+
+_INACTIVE_MARKER = 'sys_platform == "nonexistent"'
+
+
+def test_parse_pip_install_canonicalizes_names() -> None:
+    output = "Installed 1 package in 18ms\n + My_Pkg==1.0.0\n"
+    assert _parse_pip_install(output) == PackageTracker({"my-pkg": Version("1.0.0")})
+
+
+def test_installed_seed_is_canonicalized() -> None:
+    env = PackagesEnv(PackageTracker({"My_Pkg": Version("1.2.0")}))
+    assert list(env._installed) == ["my-pkg"]
+    assert env._installed.maybe_version("MY.pkg") == Version("1.2.0")
+
+
+def test_is_already_satisfied_extras_always_run_pip() -> None:
+    env = _make_env_with_cache(("pkg", "1.2.3"))
+    assert env._is_already_satisfied(["pkg"])
+    assert not env._is_already_satisfied(["pkg[extra]"])
+    assert not env._is_already_satisfied(["pkg[a,b]>=1.0"])
+    assert not env._is_already_satisfied(["pkg==1.2.3", "pkg[extra]==1.2.3"])
+
+
+def test_is_already_satisfied_direct_url_runs_pip() -> None:
+    env = _make_env_with_cache(("pkg", "1.0"))
+    assert not env._is_already_satisfied(["pkg @ https://example.com/pkg-1.0-py3-none-any.whl"])
+
+
+def test_is_already_satisfied_canonicalized_names() -> None:
+    env = _make_env_with_cache(("my-pkg", "1.5"))
+    assert env._is_already_satisfied(["My_Pkg>=1.0"])
+    assert env._is_already_satisfied(["MY.PKG>=1.0"])
+    assert not env._is_already_satisfied(["My_Pkg>=2.0"])
+
+
+def test_is_already_satisfied_skips_inactive_marker() -> None:
+    env = PackagesEnv()
+    assert env._is_already_satisfied([f"nonexistent>=1.0; {_INACTIVE_MARKER}"])
+    # an active marker is checked as usual
+    assert not env._is_already_satisfied(['nonexistent>=1.0; python_version >= "3"'])
+
+
+def test_prefer_installed_preserves_extras() -> None:
+    env = PackagesEnv()
+    pinned = f"packaging[extra]=={packaging.__version__}"
+    assert pinned in env._prefer_installed(["packaging[extra]"])
+    assert pinned in env._prefer_installed([f"packaging[extra]>={packaging.__version__}"])
+    both = env._prefer_installed(["packaging[b,a]"])
+    assert f"packaging[a,b]=={packaging.__version__}" in both
+
+
+def test_prefer_installed_preserves_marker() -> None:
+    env = PackagesEnv()
+    result = env._prefer_installed(['packaging; python_version >= "3"'])
+    assert f'packaging=={packaging.__version__}; python_version >= "3"' in result
+
+
+def test_prefer_installed_incompatible_extras_passes_through() -> None:
+    env = PackagesEnv()
+    assert "packaging[extra]==0.0.1" in env._prefer_installed(["packaging[extra]==0.0.1"])
+
+
+def test_prefer_installed_passes_through_direct_url_and_unparseable(tmp_path: Path) -> None:
+    env = PackagesEnv()
+    url_spec = "packaging @ https://example.com/packaging-1.0-py3-none-any.whl"
+    editable = f"-e {tmp_path}"
+    wheel = str(tmp_path / "foo-1.0-py3-none-any.whl")
+    result = env._prefer_installed([url_spec, editable, wheel])
+    assert url_spec in result
+    assert editable in result
+    assert wheel in result
+
+
+def test_prefer_installed_passes_through_inactive_marker() -> None:
+    env = PackagesEnv()
+    spec = f"packaging; {_INACTIVE_MARKER}"
+    assert spec in env._prefer_installed([spec])
+
+
+def test_prefer_installed_canonicalized_names() -> None:
+    env = PackagesEnv()
+    with patch.object(env, "_import_pins", return_value=PackageTracker({"my-pkg": Version("1.5")})):
+        assert "My_Pkg==1.5" in env._prefer_installed(["My_Pkg"])
+        assert "My_Pkg==1.5" in env._prefer_installed(["My_Pkg>=1.0"])
+        assert "My_Pkg>=2.0" in env._prefer_installed(["My_Pkg>=2.0"])
+
+
+def test_import_pins_keys_are_canonical() -> None:
+    assert typing_extensions.__name__ in sys.modules
+
+    env = PackagesEnv()
+    pins = env._import_pins()
+    assert "typing-extensions" in pins
+    assert "typing_extensions" in pins
+    assert "typing-extensions" in list(pins)
+    assert "typing_extensions" not in list(pins)
+
+
+def test_postinstall_verify_canonicalized_lookup() -> None:
+    """dist cache holds the non-canonical name, pip output the canonical one -> must still match"""
+    env = PackagesEnv()
+    env._dist_name_cache["fake_canon_mod"] = "My_Pkg"
+    output = "Installed 1 package in 18ms\n + My_Pkg==2.0.0\n"
+
+    def fake_imported_version(mod_name: str) -> Version | None:
+        return Version("1.0.0") if mod_name == "fake_canon_mod" else None
+
+    with (
+        patch.dict(sys.modules, {"fake_canon_mod": types.ModuleType("fake_canon_mod")}),
+        patch("cascade.executor.runner.packages._maybe_imported_version", side_effect=fake_imported_version),
+    ):
+        issues = env._postinstall_verify(output)
+
+    assert issues == [
+        PostverifyIssue(dist_name="My_Pkg", desired_version=Version("2.0.0"), mod_issues=[("fake_canon_mod", Version("1.0.0"))])
+    ]
+
+
+def test_extend_backfills_canonicalized_name_and_skips_pip_afterwards() -> None:
+    real_version = importlib.metadata.version
+
+    def fake_version(dist_name: str) -> str:
+        return "1.5.0" if dist_name == "My_Pkg" else real_version(dist_name)
+
+    env = PackagesEnv()
+    with (
+        patch("cascade.executor.runner.packages.run_command") as mock_run,
+        patch("cascade.executor.runner.packages.importlib.metadata.version", side_effect=fake_version),
+    ):
+        mock_run.return_value = type("R", (), {"stderr": "", "stdout": "", "returncode": 0})()
+        env.extend(["My_Pkg>=1.0"])
+        mock_run.assert_called_once()
+
+    assert list(env._installed) == ["my-pkg"]
+    assert env._installed.maybe_version("My_Pkg") == Version("1.5.0")
+
+    with patch("cascade.executor.runner.packages.run_command") as mock_run2:
+        env.extend(["my-pkg>=1.0"])
+        mock_run2.assert_not_called()
+
+
+def test_check_conflicts_across_extras_and_names() -> None:
+    env = PackagesEnv()
+    issues = env._check_conflicts(["myPlugin[A]==1.0", "myPlugin[B]==2.0"])
+    assert len(issues) == 1
+    assert "myplugin" in issues[0].because
+
+    issues = env._check_conflicts(["My_Pkg==1.0", "my-pkg>=2.0"])
+    assert len(issues) == 1
+    assert "my-pkg" in issues[0].because
+
+    # compatible variants do not conflict
+    assert env._check_conflicts(["My_Pkg==1.0", "my-pkg>=0.5", "my.pkg[x]<2"]) == []
+
+
+def test_check_conflicts_ignores_inactive_marker_and_urls() -> None:
+    env = PackagesEnv()
+    assert env._check_conflicts(["pkg==1.0", f"pkg==2.0; {_INACTIVE_MARKER}"]) == []
+    assert env._check_conflicts(["pkg==1.0", "pkg @ https://example.com/pkg-2.0-py3-none-any.whl"]) == []
+    assert env._check_conflicts(["-e /some/path", "/some/path/foo-1.0-py3-none-any.whl", "pkg==1.0"]) == []
+    # active marker still conflicts
+    assert len(env._check_conflicts(["pkg==1.0", 'pkg==2.0; python_version >= "3"'])) == 1
+
+
+def test_prefer_installed_unions_tracked_extras() -> None:
+    env = PackagesEnv()
+    env._installed.add_extras("My_Pkg", ["A"])
+    with patch.object(env, "_import_pins", return_value=PackageTracker({"my-pkg": Version("1.5")})):
+        result = env._prefer_installed(["My_Pkg[B]"])
+        assert "My_Pkg[a,b]==1.5" in result
+    # not imported -> tracked extras are not applied
+    with patch.object(env, "_import_pins", return_value=PackageTracker()):
+        assert env._prefer_installed(["My_Pkg[B]"]) == ["My_Pkg[B]"]
+
+
+def test_extend_tracks_extras() -> None:
+    env = PackagesEnv()
+    with patch("cascade.executor.runner.packages.run_command") as mock_run:
+        mock_run.return_value = type("R", (), {"stderr": "", "stdout": "", "returncode": 0})()
+        env.extend(["packaging[extraA]"])
+    assert env._installed.extras_of("packaging") == frozenset({"extraa"})
+    with patch("cascade.executor.runner.packages.run_command") as mock_run:
+        mock_run.return_value = type("R", (), {"stderr": "", "stdout": "", "returncode": 0})()
+        env.extend(["packaging[extraB]"])
+        assert f"packaging[extraa,extrab]=={packaging.__version__}" in mock_run.call_args[0][0]

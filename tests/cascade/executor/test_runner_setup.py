@@ -6,8 +6,10 @@
 # granted to it by virtue of its status as an intergovernmental organisation
 # nor does it submit to any jurisdiction.
 
+import subprocess
 from dataclasses import dataclass
-from typing import BinaryIO
+from pathlib import Path
+from typing import BinaryIO, Callable
 
 import pytest
 
@@ -208,6 +210,30 @@ def test_launch_in_venv_multiprocessing_redirects_stdio(monkeypatch) -> None:
         "/tmp/worker.stdout.txt",
         "/tmp/worker.stderr.txt",
     )
+
+
+def _run_create_venv(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[list[str]]:
+    commands: list[list[str]] = []
+
+    def fake_run_command(command: list[str], checker: Callable[[subprocess.CompletedProcess], None]) -> subprocess.CompletedProcess[str]:
+        commands.append(list(command))
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr=" + dummy==1.0\n")
+
+    monkeypatch.setattr(setup, "run_command", fake_run_command)
+    monkeypatch.setattr(setup, "initial_venv_packages", lambda: ["dummy==1.0"])
+    monkeypatch.setattr(setup, "venv_root", str(tmp_path))
+    td, installed = setup.create_venv(["https://example.com/simple/"])
+    td.cleanup()
+    assert installed == {"dummy": "1.0"}
+    return commands
+
+
+def test_create_venv_commands(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    venv_cmd, install_cmd = _run_create_venv(monkeypatch, tmp_path)
+    assert venv_cmd[:2] == ["uv", "venv"]
+    assert install_cmd[:3] == ["uv", "pip", "install"]
+    assert install_cmd[-1] == "dummy==1.0"
+    assert "--extra-index-url" in install_cmd
 
 
 def test_terminate_worker_grace_period(tmp_path) -> None:

@@ -44,7 +44,13 @@ from typing_extensions import Self
 import cascade.executor.platform as platform
 from cascade.deployment.logging import LoggingConfig
 from cascade.executor.msg import BackboneAddress
-from cascade.executor.runner.packages import _parse_pip_install, _pip_index_flags, check_run_result, initial_venv_packages, run_command
+from cascade.executor.runner.packages import (
+    _parse_pip_install,
+    _pip_index_flags,
+    check_run_result,
+    initial_venv_packages,
+    run_command,
+)
 from cascade.executor.runner.runner import ExecutionContext
 from cascade.low.core import DatasetId, JobInstance, TaskId, WorkerId
 from cascade.low.exceptions import CascadeInternalError
@@ -256,10 +262,11 @@ def create_venv(pip_indices: Iterable[str]) -> tuple[tempfile.TemporaryDirectory
     run_command(["uv", "venv", "--python", _python_version, td.name], check_run_result)
     python = _venv_python(td.name)
     installed: dict[str, str] = {}
+    index_flags = _pip_index_flags(pip_indices)
     for install_spec in initial_venv_packages():
         logger.debug(f"installing {install_spec} into worker venv")
         result = run_command(
-            ["uv", "pip", "install", "--python", python, install_spec] + _pip_index_flags(pip_indices),
+            ["uv", "pip", "install", "--python", python, *index_flags, install_spec],
             check_run_result,
         )
         for dist_name, version in _parse_pip_install(result.stderr).items():
