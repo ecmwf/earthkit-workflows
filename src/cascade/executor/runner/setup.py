@@ -47,7 +47,6 @@ from cascade.executor.msg import BackboneAddress
 from cascade.executor.runner.packages import (
     _parse_pip_install,
     _pip_index_flags,
-    _uv_env_flags,
     check_run_result,
     initial_venv_packages,
     run_command,
@@ -260,15 +259,14 @@ def create_venv(pip_indices: Iterable[str]) -> tuple[tempfile.TemporaryDirectory
     """
     td = tempfile.TemporaryDirectory(prefix="cascade_worker_venv_", dir=venv_root)
     logger.debug(f"creating a new worker venv at {td}")
-    env_flags = _uv_env_flags()
-    run_command(["uv", "venv", "--python", _python_version, *env_flags, td.name], check_run_result)
+    run_command(["uv", "venv", "--python", _python_version, td.name], check_run_result)
     python = _venv_python(td.name)
     installed: dict[str, str] = {}
     index_flags = _pip_index_flags(pip_indices)
     for install_spec in initial_venv_packages():
         logger.debug(f"installing {install_spec} into worker venv")
         result = run_command(
-            ["uv", "pip", "install", "--python", python, *env_flags, *index_flags, install_spec],
+            ["uv", "pip", "install", "--python", python, *index_flags, install_spec],
             check_run_result,
         )
         for dist_name, version in _parse_pip_install(result.stderr).items():
