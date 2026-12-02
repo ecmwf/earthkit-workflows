@@ -1,13 +1,35 @@
-# Overview
-* utilize `just` for command running -- `just val` in backend is the "typechecking and testing". Always run this after you make any changes to python code
-* project is managed by `uv` -- utilize that for running any python-related subcommands like `uv run pytest` or `uv run ty` for typechecking
-* there are two python modules -- cascade which is a low level execution engine, and earthkit.workflows which is a higher level abstraction on top of it. Each has its own subdirectory in tests
-* always use type annotations, it is enforced
-  * when working with a package with bad typing coverage like sqlalchemy, use ty:ignore comment
-  * when ty is not powerful enough, use ty:ignore 
-  * use typing.cast when the code logic is implicitly erasing the type information
-* prioritize using pydantic.BaseModel or dataclasses.dataclass object for capturing contracts and interfaces.
-  * ideally keep them plain, stateless, frozen, without functions -- we end up serializing those objects often over to other python processes or different languages
-* prefer top level imports, ie, dont import inside function bodies, even if for the sake of raising. There are a few exceptions to this rule, such as conditional torch imports, or delayed imports for the sake of not polluting. Those are always marked by *exceptional in-body import* comment
-* do not use fancy unicode or emoji characters when creating text/markdown files
+# Repository and Organization
+This repository consists of one package with two loosely coupled submodules:
+ * Cascade the workflow engine,
+ * earthkit-workflows declaratory language that depends on Cascade.
+Ideally, you will work in one at the time in a single PR, or when a PR touches both, it will be minimal, contract-changing only.
 
+When developing Cascade, you *must* consult:
+1. docs/cascade/architecture.md for a brief overiew of the system,
+2. docs/cascade/development/guideline.md for best practices and design requirements.
+
+When developing earthkit-workflows, follow best pythonic practices.
+
+# General
+* do not use fancy unicode or emoji characters when writing text/markdown files, commit messages, comments, or docstring
+* keep docstrings to a plain statement of current behaviour/contract; avoid trailing "so that" / "instead of" / "rather than" / "as before" explanatory clauses that explain why the behaviour matters to callers or contrast it with some other (hypothetical or historical) behaviour
+* do not use double space after `.` when writing comments and doc strings
+* when asked to fetch PR review comments, use the GitHub GraphQL API to fetch only **unresolved** threads:
+  ```bash
+  gh api graphql -f query='
+  {
+    repository(owner: "ecmwf", name: "earthkit-workflows") {
+      pullRequest(number: PR_NUMBER) {
+        reviewThreads(first: 50) {
+          nodes {
+            isResolved
+            comments(first: 1) {
+              nodes { path line originalLine body }
+            }
+          }
+        }
+      }
+    }
+  }' | jq -r '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false) | "File: \(.comments.nodes[0].path)\nLine: \(.comments.nodes[0].line // .comments.nodes[0].originalLine)\nComment: \(.comments.nodes[0].body)\n---"'
+  ```
+  This provides the actual inline review comments which `gh pr view` doesn't show properly, and filters out resolved threads
