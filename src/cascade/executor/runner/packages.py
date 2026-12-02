@@ -157,7 +157,7 @@ class PackageTracker:
     def add(self, name: str, version: Version) -> None:
         self._versions[canonicalize_name(name)] = version
 
-    def update(self, other: "PackageTracker") -> None:
+    def update(self, other: Self) -> None:
         self._versions.update(other._versions)
         for name, extras in other._extras.items():
             self.add_extras(name, extras)
