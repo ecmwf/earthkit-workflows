@@ -143,16 +143,16 @@ def test_flatten_expand():
 @pytest.mark.parametrize(
     "input_nodes_shape, func, inputs, output_nodes_shape, node_inputs",
     [
-        [(3, 4), "map", ["test"], (3, 4), 1],  # type: ignore
-        [(3, 4, 5), "reduce", ["func"], (4, 5), 3],  # type: ignore
+        [(3, 4), "map", ["test"], (3, 4), 1],
+        [(3, 4, 5), "reduce", ["func"], (4, 5), 3],
         [
             (3, 4, 5),
             "reduce",
-            ["func", None, "dim_1"],  # type: ignore
+            ["func", None, "dim_1"],
             (3, 5),
             4,
         ],
-        [(3,), "reduce", ["func"], (), 3],  # type: ignore
+        [(3,), "reduce", ["func"], (), 3],
         [
             (3,),
             "join",
@@ -213,7 +213,7 @@ def test_join_fail():
 
 def test_invalid_registration():
     with pytest.raises(TypeError):
-        Action.register("test", None)  # type: ignore[arg-type]
+        Action.register("test", None)  # ty: ignore[invalid-argument-type]
 
 
 def test_registration():

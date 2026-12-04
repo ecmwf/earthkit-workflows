@@ -528,7 +528,7 @@ class Action:
         # NOTE this method is really not mypy friendly, just ignore everything
         node_arrays = {}
         for npath, narray in nodetree_arrays(self.select(path=path).nodes):
-            if not isinstance(payload, Payload):  # type: ignore
+            if not isinstance(payload, Payload):
                 payload = np.asarray(payload)
                 assert payload.shape == narray.shape, (
                     f"For unique payloads for each node, payload shape {payload.shape}must match node array shape {narray.shape}"
@@ -539,8 +539,8 @@ class Action:
             it = np.nditer(narray, flags=["multi_index", "refs_ok"])  # type: ignore[call-overload]
             node_payload = payload
             for node in it:
-                if not isinstance(payload, Payload):  # type: ignore
-                    node_payload = payload[it.multi_index]  # type: ignore
+                if not isinstance(payload, Payload):
+                    node_payload = payload[it.multi_index]
                 new_nodes[it.multi_index] = Node(
                     node_payload,  # type: ignore
                     node[()],  # type: ignore
@@ -808,7 +808,7 @@ class Action:
 
         nodes = self.nodes if path is None else self.nodes[path]
         new_nodes = {}
-        for npath, narray in nodetree_arrays(nodes):  # type: ignore[arg-type]
+        for npath, narray in nodetree_arrays(nodes):  # ty: ignore[invalid-argument-type]
             if expand:
                 keys = list(crit.keys())
                 its = tuple([x] if np.ndim(x) == 0 else x for x in crit.values())

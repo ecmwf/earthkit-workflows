@@ -90,12 +90,12 @@ def as_dict_config(loggingConfig: LoggingConfig, hostAndRole: str) -> dict:
         return {"version": 1, "disable_existing_loggers": True}
     process_paths = process_log_paths(loggingConfig, hostAndRole)
     if process_paths is not None:
-        handler = defaults.handlers["filename"](process_paths.logs)  # ty:ignore[call-non-callable] # sloppy typing on my side
+        handler = defaults.handlers["filename"](process_paths.logs)  # ty:ignore[not-callable] # sloppy typing on my side
     else:
         handler = defaults.handlers["stdout"]
     return {
         **defaults.base,
-        **handler,
+        **handler,  # ty: ignore[invalid-argument-type]
         **defaults.formatters[loggingConfig.formatter],
     }
 

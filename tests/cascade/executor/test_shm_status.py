@@ -45,8 +45,8 @@ def test_shm_guard_passes_through_cascade_errors() -> None:
 
 
 def test_executor_shm_status() -> None:
-    ex = cast(Executor, object.__new__(Executor))
-    ex.shm_process = MagicMock()  # ty: ignore[invalid-assignment]
+    ex = object.__new__(Executor)
+    ex.shm_process = MagicMock()
     ex.shm_process.is_alive.return_value = True
     assert ex._shm_status() == {}
     ex.shm_process.is_alive.return_value = False

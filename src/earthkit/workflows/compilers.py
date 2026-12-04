@@ -15,14 +15,16 @@ Currently, only cascade is supported.
 """
 
 import logging
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from earthkit.workflows.graph import Graph, serialise
 
 logger = logging.getLogger(__name__)
 
-try:
+if TYPE_CHECKING:
     from cascade.low.core import JobInstance
+
+try:
     from cascade.low.into import graph2job as cascadeInto
 except ImportError:
     logger.error("failed to import any execution engine! Defaulting to dummy impl")
@@ -30,12 +32,11 @@ except ImportError:
     def cascadeInto(graph: dict) -> Any:
         raise NotImplementedError("failed to import cascade execution engine")
 
-    JobInstance = object  # type: ignore[assignment]
 
 Engine = Literal["cascade"]
 
 
-def graph2job(graph: Graph, engine: Engine = "cascade") -> JobInstance:
+def graph2job(graph: Graph, engine: Engine = "cascade") -> "JobInstance":
     ser = serialise(graph)
     if engine != "cascade":
         raise NotImplementedError(f"not supported: {engine=}")

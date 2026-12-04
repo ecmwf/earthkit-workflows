@@ -19,7 +19,7 @@ import os
 from bokeh.io import curdoc, output_notebook, show
 from bokeh.models import ColumnDataSource, Grid, HBar, LinearAxis, Plot, VSpan
 
-from integration_tests.old_benchmarks.reporting import logParse  # ty:ignore[unresolved-import]
+from integration_tests.old_benchmarks.reporting import logParse  # ty:ignore[import-not-found]
 
 output_notebook()
 

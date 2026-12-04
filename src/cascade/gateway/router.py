@@ -178,7 +178,7 @@ class JobRouter:
         self.reap_and_maybe_evict()
 
     def progress_of(self, job_ids: Iterable[JobId], detailed_report: bool = False) -> api.JobProgressResponse:
-        if not job_ids:
+        if not job_ids:  # ty: ignore[truthiness-test-of-iterable]
             job_ids = set(self.jobs.keys()).union(self.jobs_queue.keys())
         progresses = {}
         for job_id in job_ids:

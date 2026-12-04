@@ -11,11 +11,11 @@
 
 import io
 
-import matplotlib.pyplot as plt  # ty: ignore[unresolved-import]
+import matplotlib.pyplot as plt  # ty: ignore[import-not-found]
 import numpy as np
-from cascade.cascade import Cascade  # ty: ignore[unresolved-import]
-from cascade.fluent import Fluent, Payload  # ty: ignore[unresolved-import]
-from cascade.visualise import visualise  # ty: ignore[unresolved-import]
+from cascade.cascade import Cascade  # ty: ignore[import-not-found]
+from cascade.fluent import Fluent, Payload  # ty: ignore[import-not-found]
+from cascade.visualise import visualise  # ty: ignore[import-not-found]
 from PIL import Image
 
 

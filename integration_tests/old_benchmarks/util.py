@@ -48,7 +48,7 @@ def get_job(benchmark: str | None, instance_path: str | None) -> JobInstanceRich
     elif benchmark is not None:
         instance: JobInstance
         if benchmark.startswith("j1"):
-            import integration_tests.old_benchmarks.job1 as job1  # ty:ignore[unresolved-import]
+            import integration_tests.old_benchmarks.job1 as job1
 
             graphs = {
                 "j1.prob": job1.get_prob(),
@@ -57,17 +57,17 @@ def get_job(benchmark: str | None, instance_path: str | None) -> JobInstanceRich
             }
             union = lambda prefix: deduplicate_nodes(msum((v for k, v in graphs.items() if k.startswith(prefix)), Graph))
             graphs["j1.all"] = union("j1.")
-            instance = cascade.low.into.graph2job(graphs[benchmark])
+            instance = cascade.low.into.graph2job(graphs[benchmark])  # ty: ignore[invalid-argument-type]
         elif benchmark.startswith("generators"):
-            import integration_tests.old_benchmarks.generators as generators  # ty:ignore[unresolved-import]
+            import integration_tests.old_benchmarks.generators as generators
 
             instance = generators.get_job()
         elif benchmark.startswith("matmul"):
-            import integration_tests.old_benchmarks.matmul as matmul  # ty:ignore[unresolved-import]
+            import integration_tests.old_benchmarks.matmul as matmul
 
             instance = matmul.get_job()
         elif benchmark.startswith("dist"):
-            import integration_tests.old_benchmarks.dist as dist  # ty:ignore[unresolved-import]
+            import integration_tests.old_benchmarks.dist as dist
 
             instance = dist.get_job()
         else:

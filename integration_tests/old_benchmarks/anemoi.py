@@ -8,7 +8,7 @@
 
 
 def get_graph(lead_time, ensemble_members, CKPT=None, date="2024-12-02T00:00"):
-    import anemoicascade as ac  # ty: ignore[unresolved-import]
+    import anemoicascade as ac  # ty: ignore[import-not-found]
 
     CKPT = CKPT or "/lus/h2resw01/hpcperm/ecm0672/pub/anemoi-ckpt/inference-aifs-0.2.1-anemoi.ckpt"
 

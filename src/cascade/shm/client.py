@@ -118,7 +118,7 @@ def _send_command(comm: api.Comm, resp_class: Type[T], timeout_sec: float = 60.0
                 continue
             elif response_com.error == "conflict":
                 raise ConflictError
-            raise ShmInfrastructureError(response_com.error)  # ty: ignore[invalid-argument-type]
+            raise ShmInfrastructureError(response_com.error)
         if not isinstance(response_com, resp_class):
             raise ShmInternalError(f"unexpected response type: {type(response_com)}")
         return response_com

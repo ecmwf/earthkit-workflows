@@ -1,9 +1,9 @@
 import os
 from typing import Any
 
-import jax  # ty: ignore[unresolved-import]
-import jax.numpy as jp  # ty: ignore[unresolved-import]
-import jax.random as jr  # ty: ignore[unresolved-import]
+import jax  # ty: ignore[import-not-found]
+import jax.numpy as jp  # ty: ignore[import-not-found]
+import jax.random as jr  # ty: ignore[import-not-found]
 
 from cascade.low.builders import JobBuilder, TaskBuilder
 from cascade.low.core import JobInstance, TaskId

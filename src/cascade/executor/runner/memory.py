@@ -145,7 +145,7 @@ class Memory(AbstractContextManager):
         # this may not be the best place to invoke.
         if "torch" in sys.modules:  # if no task on this worker imported torch, no need to flush
             try:
-                import torch  # ty: ignore[unresolved-import] # *exceptional in-body import*
+                import torch  # ty: ignore[import-not-found] # *exceptional in-body import*
 
                 logger.debug(f"imported torch version {torch.__version__} to clean cuda memory")
 

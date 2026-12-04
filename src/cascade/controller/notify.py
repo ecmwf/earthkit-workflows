@@ -123,7 +123,7 @@ def notify(
                             "host": "controller",
                         }
                     )
-                    worker = cast(WorkerId, worker)  # ty cant yet derive this to be true
+                    worker = worker  # ty cant yet derive this to be true
                     context.task_done_at(task, worker)
                 else:
                     context.task_done(task)

@@ -47,7 +47,7 @@ def nodetree_from_dict(data: NodetreeMappings, *args, **kwargs) -> xr.DataTree:
 
 def nodetree_arrays(nodetree: xr.DataTree) -> Iterable[Tuple[str, xr.DataArray]]:
     for leaf in nodetree.leaves:
-        var: str = list(leaf.dataset.data_vars.keys())[0]  # type: ignore[assignment]
+        var: str = list(leaf.dataset.data_vars.keys())[0]  # ty: ignore[invalid-assignment]
         yield leaf.path, leaf[var]
 
 
@@ -60,8 +60,8 @@ def nodetree_array(nodetree: xr.DataTree, path: Optional[str] = None) -> xr.Data
         if path not in nodetree.leaves:
             raise KeyError(f"Path {path} not found in nodetree")
         leaf = nodetree[path]
-    var: str = list(leaf.dataset.data_vars.keys())[0]  # type: ignore[assignment]
-    return leaf[var]  # type: ignore[return-value]
+    var: str = list(leaf.dataset.data_vars.keys())[0]  # ty: ignore[invalid-assignment]
+    return leaf[var]  # ty: ignore[invalid-explicit-return]
 
 
 def nodetree_size(nodetree: xr.DataTree) -> int:
@@ -72,7 +72,7 @@ def nodetree_size(nodetree: xr.DataTree) -> int:
 
 
 def nodetree_dimensions(nodetree: xr.DataTree) -> set[str]:
-    return set.union(set(), *[arr.dims for _, arr in nodetree_arrays(nodetree)])  # type: ignore[invalid-argument-type]
+    return set.union(set(), *[arr.dims for _, arr in nodetree_arrays(nodetree)])  # ty: ignore[invalid-explicit-return]
 
 
 def nodetree_new_dimension(nodetree: xr.DataTree, attempt: str = "tempindex") -> str:
@@ -116,7 +116,7 @@ def datacubes(nodetree: xr.DataTree) -> list[dict]:
                 index_update.append({combined[index]: combination[index] for index in range(len(combined))})
             updates.append(index_update)
         for unique_updates in itertools.product(*updates):
-            qube = qube | Qube.from_datacube(dict(base_datacube, **{k: v for update in unique_updates for k, v in update.items()}))
+            qube = qube | Qube.from_datacube(dict(base_datacube, **{k: v for update in unique_updates for k, v in update.items()}))  # ty: ignore[invalid-argument-type]
     return list(qube.datacubes())
 
 

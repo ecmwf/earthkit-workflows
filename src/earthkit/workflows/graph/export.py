@@ -32,7 +32,7 @@ def default_node_factory(name: str, outputs: list[str], payload: Any, metadata: 
 def _deserialise_node(
     name: str,
     data: dict,
-    node_factory: NodeFactory = default_node_factory,
+    node_factory: NodeFactory = default_node_factory,  # ty: ignore[invalid-parameter-default]
     **inputs: Output,
 ) -> "Node":
     payload = data.get("payload", None)
@@ -60,7 +60,7 @@ def to_json(graph: Graph) -> str:
     return json.dumps(serialise(graph))
 
 
-def deserialise(data: dict, node_factory: NodeFactory = default_node_factory) -> Graph:
+def deserialise(data: dict, node_factory: NodeFactory = default_node_factory) -> Graph:  # ty: ignore[invalid-parameter-default]
     """Build a graph from a serialisable representation
 
     An optional node factory function can be provided to create a node with the

@@ -163,7 +163,7 @@ class PackageTracker:
             self.add_extras(name, extras)
 
     def add_extras(self, name: str, extras: Iterable[str]) -> None:
-        if extras:
+        if extras:  # ty: ignore[truthiness-test-of-iterable]
             self._extras.setdefault(canonicalize_name(name), set()).update(canonicalize_name(e) for e in extras)
 
     def maybe_version(self, name: str) -> Version | None:
@@ -192,7 +192,7 @@ class PackageTracker:
 
 
 def _format_spec(name: str, extras: Iterable[str], version: Version, marker: object = None) -> str:
-    extras_str = f"[{','.join(sorted(extras))}]" if extras else ""
+    extras_str = f"[{','.join(sorted(extras))}]" if extras else ""  # ty: ignore[truthiness-test-of-iterable]
     marker_str = f"; {marker}" if marker else ""
     return f"{name}{extras_str}=={version}{marker_str}"
 
