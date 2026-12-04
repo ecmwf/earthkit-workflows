@@ -8,8 +8,6 @@
 
 from dataclasses import dataclass
 
-from cascade.low.exceptions import CascadeInternalError
-
 _MAGIC = b"YGG1"
 _TAG_SYN = b"S"
 _TAG_ACK = b"A"

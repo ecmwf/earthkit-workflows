@@ -16,11 +16,9 @@ Line numbers refer to the reviewed commit and may drift.
 **Breach**:
 - `src/cascade/ygg/api.py:13`, `ygg/registry.py:9`, `ygg/transport.py:15`, `ygg/protocol.py:11` import `cascade.low.exceptions.CascadeInternalError`
 - `src/cascade/ygg/reliability.py:12` imports `cascade.low.exceptions.CascadeInfrastructureError`
-- `src/cascade/ygg/protocol.py:11`: the import is not even used
 
 **Hints**:
 - Mirror what `shm` does: introduce `ygg/func.py` (or `ygg/exceptions.py`) with `YggInternalError` / `YggInfrastructureError`, and have callers (controller, gateway, executor) map them to Cascade errors at the boundary, similarly to `cascade.executor.runner.memory.shm_guard`.
-- Remove the unused import in `protocol.py` right away.
 
 ---
 
@@ -48,7 +46,7 @@ Line numbers refer to the reviewed commit and may drift.
 
 **Breach**: `src/cascade/gateway/spawning/wheels.py:22` imports `_earthkit_install_spec` from `cascade.executor.runner.packages`.
 
-**Hints**: make it public (eg `earthkit_install_spec`) with a docstring, or move it to a shared place such as `cascade.deployment`, since both the gateway and the worker venv setup need it.
+**Hints**: make it public (eg `earthkit_install_spec`) with a docstring and move it to a shared place `cascade.deployment.bootstrap`, since both the gateway and the worker venv setup need it.
 
 ---
 
