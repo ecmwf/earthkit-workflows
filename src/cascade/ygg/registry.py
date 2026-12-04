@@ -6,7 +6,7 @@
 # granted to it by virtue of its status as an intergovernmental organisation
 # nor does it submit to any jurisdiction.
 
-from cascade.low.exceptions import CascadeInternalError
+from cascade.ygg.func import YggInternalError
 from cascade.ygg.types import HostEndpoints, HostId, Lane
 
 
@@ -23,17 +23,17 @@ class HostRegistry:
     def resolve(self, host: HostId, lane: Lane) -> str:
         endpoints = self._hosts.get(host)
         if endpoints is None:
-            raise CascadeInternalError(f"host not registered in ygg registry: {host}")
+            raise YggInternalError(f"host not registered in ygg registry: {host}")
         if lane == "control":
             return endpoints.control
         if endpoints.bulk is None:
-            raise CascadeInternalError(f"host {host} has no bulk endpoint in ygg registry")
+            raise YggInternalError(f"host {host} has no bulk endpoint in ygg registry")
         return endpoints.bulk
 
     def resolve_endpoints(self, host: HostId) -> HostEndpoints:
         endpoints = self._hosts.get(host)
         if endpoints is None:
-            raise CascadeInternalError(f"host not registered in ygg registry: {host}")
+            raise YggInternalError(f"host not registered in ygg registry: {host}")
         return endpoints
 
     def hosts(self) -> tuple[HostId, ...]:

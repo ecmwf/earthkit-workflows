@@ -9,19 +9,6 @@ Line numbers refer to the reviewed commit and may drift.
 
 ---
 
-## 1. [P2] Standalone module `ygg` depends on `cascade.low`
-
-**Guideline**: High Level Code Organization -- "standalone modules must not depend on any other module".
-
-**Breach**:
-- `src/cascade/ygg/api.py:13`, `ygg/registry.py:9`, `ygg/transport.py:15`, `ygg/protocol.py:11` import `cascade.low.exceptions.CascadeInternalError`
-- `src/cascade/ygg/reliability.py:12` imports `cascade.low.exceptions.CascadeInfrastructureError`
-
-**Hints**:
-- Mirror what `shm` does: introduce `ygg/func.py` (or `ygg/exceptions.py`) with `YggInternalError` / `YggInfrastructureError`, and have callers (controller, gateway, executor) map them to Cascade errors at the boundary, similarly to `cascade.executor.runner.memory.shm_guard`.
-
----
-
 ## 2. [P2] Standalone modules consumed via non-API submodules or private internals
 
 **Guideline**: High Level Code Organization -- "other modules may depend on them only through their `.api` or `.client` submodules".
@@ -37,16 +24,6 @@ Line numbers refer to the reviewed commit and may drift.
 - Re-export the needed names from `shm/api.py` or `shm/client.py` (errors, a `start_server`-style entrypoint) and from `ygg/api.py` (`HostEndpoints`, context helpers).
 - For the gateway: add a supported `YggNode` API exposing a pollable handle (eg `YggNode.pollables()` or `register_into(poller)`), and an `advertised_address` constructor parameter instead of overwriting `control_address`.
 - `executor.comms` legacy usage of `ygg.transport` disappears with the ygg migration (see `changeSpecs/ygg_comm_layer`); still, re-export from `ygg.api` in the interim.
-
----
-
-## 3. [P3] Private cross-module function use
-
-**Guideline**: High Level Code Organization (dependencies through APIs and contract classes), general encapsulation.
-
-**Breach**: `src/cascade/gateway/spawning/wheels.py:22` imports `_earthkit_install_spec` from `cascade.executor.runner.packages`.
-
-**Hints**: make it public (eg `earthkit_install_spec`) with a docstring and move it to a shared place `cascade.deployment.bootstrap`, since both the gateway and the worker venv setup need it.
 
 ---
 

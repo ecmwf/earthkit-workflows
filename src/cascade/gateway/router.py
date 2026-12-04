@@ -29,6 +29,7 @@ from cascade.controller.report import (
     JobProgressEnqueued,
     JobProgressStarted,
     deserialize,
+    ygg_guard,
 )
 from cascade.deployment.logging import LoggingConfig
 from cascade.gateway.spawning import EkwInstallSpec, SpawnedJob, spawn_subprocess
@@ -277,7 +278,11 @@ class JobRouter:
 
     def handle_reports(self) -> None:
         """Consumes all controller reports that have arrived so far"""
-        while msgs := self._ygg.poll_messages(timeout_ms=0):
+        while True:
+            with ygg_guard("report polling"):
+                msgs = self._ygg.poll_messages(timeout_ms=0)
+            if not msgs:
+                break
             for msg in msgs:
                 report = deserialize(msg.payload)
                 logger.debug(f"received controller message {report}")

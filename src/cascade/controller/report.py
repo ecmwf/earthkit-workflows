@@ -10,9 +10,10 @@
 
 import logging
 import pickle
+from contextlib import contextmanager
 from dataclasses import dataclass
 from time import monotonic_ns
-from typing import NewType
+from typing import Generator, NewType
 
 from typing_extensions import Self
 
@@ -21,6 +22,7 @@ from cascade.low.core import DatasetId, TaskId
 from cascade.low.exceptions import CascadeError, CascadeInfrastructureError, CascadeInternalError
 from cascade.low.execution_context import JobExecutionContext
 from cascade.ygg.api import YggNode
+from cascade.ygg.func import YggInfrastructureError, YggInternalError
 from cascade.ygg.types import HostEndpoints
 
 logger = logging.getLogger(__name__)
@@ -75,24 +77,40 @@ def serialize(report: ControllerReport) -> bytes:
     return pickle.dumps(report)
 
 
+@contextmanager
+def ygg_guard(op: str) -> Generator[None, None, None]:
+    """Converts ygg failures into cascade exceptions. Original exception is retained as parent."""
+    try:
+        yield
+    except CascadeError:
+        raise
+    except YggInfrastructureError as e:
+        raise CascadeInfrastructureError(f"ygg failure during {op}", parent=e) from e
+    except YggInternalError as e:
+        raise CascadeInternalError(f"ygg failure during {op}", parent=e) from e
+
+
 class ReporterChannel:
     def __init__(self, report_address: str) -> None:
         address, job_id = report_address.split(",", 1)
         logger.debug(f"initialising reporter with {address=} and {job_id=}")
         self.job_id = JobId(job_id)
         bind_base = f"tcp://{platform.get_bindabble_self()}"
-        self._ygg = YggNode(f"{bind_base}:*")
-        self._ygg.register_host("gateway", HostEndpoints(control=address))
+        with ygg_guard("reporter init"):
+            self._ygg = YggNode(f"{bind_base}:*")
+            self._ygg.register_host("gateway", HostEndpoints(control=address))
 
     def send(self, report: ControllerReport) -> None:
-        self._ygg.send_message_to_host("gateway", serialize(report), lane="control")
-        self._ygg.poll_messages(timeout_ms=0)
-        self._ygg.retry_outstanding()
+        with ygg_guard("report send"):
+            self._ygg.send_message_to_host("gateway", serialize(report), lane="control")
+            self._ygg.poll_messages(timeout_ms=0)
+            self._ygg.retry_outstanding()
 
     def close(self) -> None:
         # NOTE we really want to get these acked from gw, otherwise completion is never reported,
         # we go with 3.1s so that 6 retries with 500ms each fit in, +100ms for some slack
-        self._ygg.close(timeout_ms=3100, wait_for_all_acks=True)
+        with ygg_guard("reporter close"):
+            self._ygg.close(timeout_ms=3100, wait_for_all_acks=True)
 
 
 class Reporter:

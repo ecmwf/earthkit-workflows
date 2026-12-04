@@ -10,7 +10,7 @@ import logging
 import time
 from typing import Iterable
 
-from cascade.low.exceptions import CascadeInternalError
+from cascade.ygg.func import YggInternalError
 from cascade.ygg.protocol import Ack, Syn, parse_envelope, serialize_ack, serialize_syn
 from cascade.ygg.registry import HostRegistry
 from cascade.ygg.reliability import DedupCache, InflightMessage, RetryPlanner
@@ -166,22 +166,22 @@ class YggNode:
 
     def _handle_incoming(self, lane: Lane, frames: list[bytes]) -> IncomingMessage | None:
         if not frames:
-            raise CascadeInternalError("received empty ygg multipart message")
+            raise YggInternalError("received empty ygg multipart message")
         envelope = parse_envelope(frames[0])
         if isinstance(envelope, Ack):
             if len(frames) != 1:
-                raise CascadeInternalError("unexpected payload frame with ygg Ack")
+                raise YggInternalError("unexpected payload frame with ygg Ack")
             self.acknowledge(envelope.idx)
             return None
         if isinstance(envelope, Syn):
             if len(frames) != 2:
-                raise CascadeInternalError("expected single payload frame after ygg Syn")
+                raise YggInternalError("expected single payload frame after ygg Syn")
             self._outbound.send_single(envelope.ack_address, serialize_ack(Ack(idx=envelope.idx)))
             if self._dedup.is_duplicate(envelope.idx, envelope.ack_address):
                 return None
             return IncomingMessage(payload=frames[1], lane=lane, source_address=envelope.ack_address, message_id=envelope.idx)
         if len(frames) != 1:
-            raise CascadeInternalError("unexpected multipart ygg message without envelope")
+            raise YggInternalError("unexpected multipart ygg message without envelope")
         return IncomingMessage(payload=frames[0], lane=lane, source_address=None, message_id=None)
 
     def describe_state(self) -> dict[str, object]:

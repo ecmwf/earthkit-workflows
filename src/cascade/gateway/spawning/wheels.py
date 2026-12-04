@@ -19,7 +19,7 @@ from pathlib import Path
 
 import orjson
 
-from cascade.executor.runner.packages import _earthkit_install_spec
+from cascade.deployment.bootstrap import earthkit_install_spec
 from cascade.gateway.spawning.common import ssh_args
 from cascade.low.exceptions import CascadeInfrastructureError, CascadeUserError
 
@@ -100,7 +100,7 @@ def prepare_install_spec(shared_path: str | None) -> EkwInstallSpec:
     - Local .whl or editable install without shared_path: stores the source path and
       defers wheel building to the first actual SSH job (cached for subsequent jobs).
     """
-    ek_spec = _earthkit_install_spec()
+    ek_spec = earthkit_install_spec()
 
     if not os.path.isabs(ek_spec):
         # PyPI install -- version string, no file to distribute
