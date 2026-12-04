@@ -31,7 +31,7 @@ import subprocess
 import sys
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from typing import Callable, Iterable, Iterator, Literal, Mapping, cast
+from typing import Callable, Collection, Iterable, Iterator, Literal, Mapping, cast
 
 import orjson
 from packaging.requirements import Requirement
@@ -162,8 +162,8 @@ class PackageTracker:
         for name, extras in other._extras.items():
             self.add_extras(name, extras)
 
-    def add_extras(self, name: str, extras: Iterable[str]) -> None:
-        if extras:  # ty: ignore[truthiness-test-of-iterable]
+    def add_extras(self, name: str, extras: Collection[str]) -> None:
+        if extras:
             self._extras.setdefault(canonicalize_name(name), set()).update(canonicalize_name(e) for e in extras)
 
     def maybe_version(self, name: str) -> Version | None:
@@ -191,8 +191,8 @@ class PackageTracker:
         return f"PackageTracker({self._versions!r}, extras={self._extras!r})"
 
 
-def _format_spec(name: str, extras: Iterable[str], version: Version, marker: object = None) -> str:
-    extras_str = f"[{','.join(sorted(extras))}]" if extras else ""  # ty: ignore[truthiness-test-of-iterable]
+def _format_spec(name: str, extras: Collection[str], version: Version, marker: object = None) -> str:
+    extras_str = f"[{','.join(sorted(extras))}]" if extras else ""
     marker_str = f"; {marker}" if marker else ""
     return f"{name}{extras_str}=={version}{marker_str}"
 

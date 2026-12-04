@@ -33,7 +33,7 @@ can be implemented fully within this module
 import logging
 import logging.config
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 import orjson
 import pybase64
@@ -95,7 +95,7 @@ def as_dict_config(loggingConfig: LoggingConfig, hostAndRole: str) -> dict:
         handler = defaults.handlers["stdout"]
     return {
         **defaults.base,
-        **handler,  # ty: ignore[invalid-argument-type]
+        **cast(dict, handler),
         **defaults.formatters[loggingConfig.formatter],
     }
 

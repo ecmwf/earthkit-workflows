@@ -20,7 +20,7 @@ import time
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass
-from typing import Iterable
+from typing import Collection, Iterable
 
 import cascade.gateway.api as api
 from cascade.controller.report import (
@@ -177,8 +177,8 @@ class JobRouter:
         self.maybe_spawn()
         self.reap_and_maybe_evict()
 
-    def progress_of(self, job_ids: Iterable[JobId], detailed_report: bool = False) -> api.JobProgressResponse:
-        if not job_ids:  # ty: ignore[truthiness-test-of-iterable]
+    def progress_of(self, job_ids: Collection[JobId], detailed_report: bool = False) -> api.JobProgressResponse:
+        if not job_ids:
             job_ids = set(self.jobs.keys()).union(self.jobs_queue.keys())
         progresses = {}
         for job_id in job_ids:

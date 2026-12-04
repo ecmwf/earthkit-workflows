@@ -21,10 +21,8 @@ from earthkit.workflows.graph import Graph, serialise
 
 logger = logging.getLogger(__name__)
 
-if TYPE_CHECKING:
-    from cascade.low.core import JobInstance
-
 try:
+    from cascade.low.core import JobInstance
     from cascade.low.into import graph2job as cascadeInto
 except ImportError:
     logger.error("failed to import any execution engine! Defaulting to dummy impl")
