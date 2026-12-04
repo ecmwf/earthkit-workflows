@@ -134,7 +134,7 @@ def test_runner(monkeypatch):
     assert msgs == [DatasetPublished(origin=worker, ds=t2ds, transmit_idx=None)]
     msgs = []
     so = inspect_buffer(memory.ds2shmid(t2ds))
-    assert serde.des_output(so.view(), "int", so.deser_fun) == 2
+    assert serde.des_output(bytes(so.view()), "int", so.deser_fun) == 2
     so.close()
 
     assert not opened_buffers
@@ -181,7 +181,7 @@ def test_runner(monkeypatch):
     ]
     msgs = []
     so = inspect_buffer(memory.ds2shmid(t3o))
-    assert serde.des_output(so.view(), "int", so.deser_fun) == 4
+    assert serde.des_output(bytes(so.view()), "int", so.deser_fun) == 4
     so.close()
 
     assert not opened_buffers
@@ -249,7 +249,7 @@ def test_runner(monkeypatch):
     ]
     for i, o in enumerate(t4pOutputs):
         so = inspect_buffer(memory.ds2shmid(o))
-        assert serde.des_output(so.view(), "int", so.deser_fun) == i + 1
+        assert serde.des_output(bytes(so.view()), "int", so.deser_fun) == i + 1
         so.close()
 
     assert not opened_buffers

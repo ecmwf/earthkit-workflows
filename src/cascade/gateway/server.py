@@ -119,7 +119,7 @@ def serve(
     fe = zmq.Context().socket(zmq.REP)
     fe.bind(url)
     # TODO migrate fe socket to ygg once REP socket type supported
-    ygg_control_socket = ygg._listener._socket_by_lane["control"]  # ty: ignore
+    ygg_control_socket = ygg._listener._socket_by_lane["control"]
     poller.register(fe, flags=zmq.POLLIN)
     poller.register(ygg_control_socket, flags=zmq.POLLIN)
     jobs = JobRouter(

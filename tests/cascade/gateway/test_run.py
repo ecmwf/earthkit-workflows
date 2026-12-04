@@ -114,10 +114,10 @@ def test_job():
             job_progress_res = client.request_response(job_progress_req, url)
             assert isinstance(job_progress_res, api.JobProgressResponse)
             assert job_progress_res.error is None
-            is_computed = job_progress_res.progresses[job_id].pct == "100.00"  # ty: ignore[possibly-missing-attribute]
+            is_computed = job_progress_res.progresses[job_id].pct == "100.00"  # ty: ignore[missing-union-attribute]
             is_datasets = ji.jobInstance.ext_outputs[0] in job_progress_res.datasets[job_id]
-            has_failure = job_progress_res.progresses[job_id].failure is not None  # ty: ignore[possibly-missing-attribute]
-            assert not has_failure, f"the job {job_id} has failed with {job_progress_res.progresses[job_id].failure}"  # ty: ignore[possibly-missing-attribute]
+            has_failure = job_progress_res.progresses[job_id].failure is not None  # ty: ignore[missing-union-attribute]
+            assert not has_failure, f"the job {job_id} has failed with {job_progress_res.progresses[job_id].failure}"  # ty: ignore[missing-union-attribute]
             if is_computed and is_datasets:
                 break
             else:
@@ -171,8 +171,8 @@ def test_job():
             job_progress_res = client.request_response(job_progress_req, url)
             assert isinstance(job_progress_res, api.JobProgressResponse)
             assert job_progress_res.error is None
-            assert job_progress_res.progresses[job_id].pct != "100.00"  # ty: ignore[possibly-missing-attribute]
-            if job_progress_res.progresses[job_id].failure is not None:  # ty: ignore[possibly-missing-attribute]
+            assert job_progress_res.progresses[job_id].pct != "100.00"  # ty: ignore[missing-union-attribute]
+            if job_progress_res.progresses[job_id].failure is not None:  # ty: ignore[missing-union-attribute]
                 break
             else:
                 tries += 1
@@ -207,7 +207,7 @@ def test_job():
             assert isinstance(job_progress_res, api.JobProgressResponse)
             assert job_progress_res.error is None
             is_computed = (
-                lambda job_id: job_progress_res.progresses[job_id].pct == "100.00"  # ty: ignore[possibly-missing-attribute]
+                lambda job_id: job_progress_res.progresses[job_id].pct == "100.00"  # ty: ignore[missing-union-attribute]
             )
             if all(is_computed(job_id) for job_id in job_ids):
                 break

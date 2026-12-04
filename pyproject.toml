@@ -45,7 +45,7 @@ dev = [
     "pytest",
     "pytest-xdist>=3.8",
     "prek",
-    "ty==0.0.2",
+    "ty==1.0.0",
     "build",
 ]
 

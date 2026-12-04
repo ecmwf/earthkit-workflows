@@ -61,7 +61,7 @@ def build_assignment(worker: WorkerId, task: TaskId, context: JobExecutionContex
                     # TODO instead of any, pick the best host -- business, distance, etc
                     # Note also that one of the hosts may be the VirtualCheckpointHost
                     if any(candidate := host for host, status in context.ds2host[dataset].items() if status in eligible_transmit):
-                        prep.append((dataset, candidate))  # ty: ignore[unresolved-reference] # candidate walrus
+                        prep.append((dataset, candidate))
                         context.dataset_preparing(dataset, worker)
                     else:
                         # if we are dealing with the first task to assign, we don't expect to be here!

@@ -58,7 +58,7 @@ class _DedupTransformer(Transformer):
             ref = self.__find_node(sink)
             assert ref is not None
             new_sinks.add(ref)
-        return Graph(cast(list[Node], list(new_sinks)))
+        return Graph(list(new_sinks))
 
 
 def same_payload(a: Node, b: Node):

@@ -83,7 +83,7 @@ class XarrayBackend(BackendBase):
 
 
 class TestXarrayDataArrayBackend(XarrayBackend):
-    def input_generator(self, number: int, shape=(2, 3)):  # type: ignore[override]
+    def input_generator(self, number: int, shape=(2, 3)):  # ty: ignore[incompatible-method-override]
         return [
             xr.DataArray(
                 np.random.rand(*shape),
@@ -101,7 +101,7 @@ class TestXarrayDataArrayBackend(XarrayBackend):
 
 
 class TestXarrayDatasetBackend(XarrayBackend):
-    def input_generator(self, number: int, shape=(2, 3)):  # type: ignore[override]
+    def input_generator(self, number: int, shape=(2, 3)):  # ty: ignore[incompatible-method-override]
         return [
             xr.Dataset(
                 {

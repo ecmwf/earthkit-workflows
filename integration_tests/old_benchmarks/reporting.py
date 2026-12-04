@@ -30,7 +30,7 @@ class MicrotraceAccumulator:
 def taskDurations(tasks: pd.DataFrame) -> pd.DataFrame:
     durations = tasks.pivot(index=["task", "worker"], columns=["action"], values=["at"])
     durations = durations.reset_index()
-    durations.columns = ["task", "worker"] + [e[1] for e in durations.columns[2:]]  # type: ignore
+    durations.columns = ["task", "worker"] + [e[1] for e in durations.columns[2:]]
 
     durations = durations.assign(total_e2e=durations.completed - durations.planned)
     durations = durations.assign(total_worker=durations.published - durations.enqueued)
@@ -57,7 +57,7 @@ def transmitDurations(transmits: pd.DataFrame) -> pd.DataFrame:
     transmits = transmits.set_index(["dataset", "target"]).drop(columns="source").join(lookup).reset_index()
 
     durations = transmits.pivot(index=["dataset", "target", "source", "mode"], columns=["action"], values=["at"])
-    durations.columns = [name[1] for name in durations.columns]  # type: ignore
+    durations.columns = [name[1] for name in durations.columns]
     durations = durations.reset_index()
 
     durations = durations.assign(total=durations.completed - durations.planned)
@@ -90,7 +90,7 @@ def logParse(files: Iterable[str]) -> dict[str, pd.DataFrame]:
                     for kv in data.split(";"):
                         k, v = kv.split("=", 1)
                         try:
-                            v = int(v)  # type: ignore
+                            v = int(v)
                             mark[k] = v
                         except ValueError:
                             mark[k] = v

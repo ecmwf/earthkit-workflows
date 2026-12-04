@@ -149,7 +149,7 @@ class FieldListBackend(Backend):
     def diff(cls, arr1: "FieldList", arr2: "FieldList", *, backend_kwargs: Optional[dict] = None) -> "FieldList":
         return FieldListBackend.multiply(
             FieldListBackend.subtract(arr1, arr2, backend_kwargs=backend_kwargs),
-            -1,  # type: ignore[arg-type]
+            -1,  # ty: ignore[invalid-argument-type]
         )
 
     @classmethod

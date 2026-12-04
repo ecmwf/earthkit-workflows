@@ -267,7 +267,7 @@ def test_close_polls_then_retries_until_inflight_clears(monkeypatch: pytest.Monk
     monkeypatch.setattr(sender, "poll_messages", fake_poll_messages)
     monkeypatch.setattr(sender, "retry_outstanding", fake_retry_outstanding)
     try:
-        sender._inflight[1] = object()  # type: ignore[assignment]
+        sender._inflight[1] = object()  # ty: ignore[invalid-assignment]
         sender.close(timeout_ms=100, wait_for_all_acks=True)
 
         assert retry_calls == 1

@@ -152,6 +152,7 @@ def test_executor():
             ms = l.recv_messages()
             for m in ms:
                 if not isinstance(m, ExecutorRegistration):  # there may be extra due to retries
+                    assert isinstance(m, DatasetPublished)
                     expected.remove(m)
 
         # retrieve result
@@ -187,6 +188,7 @@ def test_executor():
             for m in ms:
                 if not isinstance(m, ExecutorRegistration):  # there may be extra due to retries
                     logger.debug(f"about to remove received message {m}")
+                    assert isinstance(m, (Ack, DatasetPublished))
                     expected.remove(m)
         callback(m1, TaskSequence(worker=w0, tasks=[TaskId("sink")], publish={sink_o}, extra_env=[]))
         expected = [
