@@ -2,8 +2,8 @@ import time
 
 import pytest
 
-from cascade.low.exceptions import CascadeInternalError
 from cascade.ygg.api import YggNode
+from cascade.ygg.func import YggInternalError
 from cascade.ygg.transport import ensure_clean_zmq_state
 from cascade.ygg.types import HostEndpoints, RetryPolicy, YggConfig
 
@@ -192,7 +192,7 @@ def test_unregister_host_purges_dedup_for_both_lanes() -> None:
         receiver.unregister_host("sender")
 
         # Verify sender is no longer in registry
-        with pytest.raises(CascadeInternalError):
+        with pytest.raises(YggInternalError):
             receiver._registry.resolve_endpoints(HostId("sender"))
 
 

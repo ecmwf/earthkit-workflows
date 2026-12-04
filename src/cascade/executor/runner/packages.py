@@ -33,13 +33,13 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Callable, Collection, Iterable, Iterator, Literal, Mapping, cast
 
-import orjson
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
 from packaging.version import Version
 from typing_extensions import Self
 
+from cascade.deployment.bootstrap import earthkit_install_spec
 from cascade.low.exceptions import CascadeInternalError, CascadeUserError
 
 logger = logging.getLogger(__name__)
@@ -239,32 +239,6 @@ def _maybe_imported_version(mod_name: str) -> Version | None:
     return None
 
 
-def _earthkit_install_spec() -> str:
-    """Returns the install spec for earthkit-workflows suitable for uv pip install.
-
-    For editable/source installs (dev mode) or local paths (.whl copied by
-    the gateway), uses the local source path directly. Otherwise, pins to
-    the currently installed version.
-    """
-    ek_version = importlib.metadata.version("earthkit-workflows")
-    try:
-        dist = importlib.metadata.distribution("earthkit-workflows")
-        direct_url_text = dist.read_text("direct_url.json")
-        if direct_url_text:
-            info = orjson.loads(direct_url_text)
-            url = info.get("url", "")
-            if url.startswith("file://"):
-                # NOTE this covers two+ scenarios:
-                # and info.get("dir_info", {}).get("editable", False): # editable install
-                # and 'archive_info' in info and url.endswith('whl'): # locally provided wheel
-                path = url[len("file://") :]
-                logger.debug(f"earthkit-workflows is file install at {path}")
-                return path
-    except Exception as e:
-        logger.debug(f"could not read direct_url.json for earthkit-workflows: {repr(e)}")
-    return f"earthkit-workflows=={ek_version}"
-
-
 def _pip_index_flags(indices: Iterable[str]) -> list[str]:
     """Return uv pip install flags for the given custom package indices.
 
@@ -293,7 +267,7 @@ def initial_venv_packages() -> list[str]:
     Used by setup.py to create the initial venv, and by PackagesEnv to
     pre-populate its installed-packages state.
     """
-    return [_earthkit_install_spec()]
+    return [earthkit_install_spec()]
 
 
 def _parse_editable_paths_from_pip_output(pip_output: str) -> list[str]:

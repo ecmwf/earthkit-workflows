@@ -12,7 +12,7 @@ from typing import Any
 
 import zmq
 
-from cascade.low.exceptions import CascadeInternalError
+from cascade.ygg.func import YggInternalError
 from cascade.ygg.types import Lane
 
 logger = logging.getLogger(__name__)
@@ -130,7 +130,7 @@ class MultiLaneListener:
     def address_for(self, lane: Lane) -> str:
         address = self._addresses.get(lane)
         if address is None:
-            raise CascadeInternalError(f"ygg listener does not expose lane {lane}")
+            raise YggInternalError(f"ygg listener does not expose lane {lane}")
         return address
 
     def poll(self, timeout_ms: int | None) -> list[tuple[Lane, list[bytes]]]:

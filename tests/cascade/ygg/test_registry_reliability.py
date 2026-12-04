@@ -2,7 +2,7 @@ import time
 
 import pytest
 
-from cascade.low.exceptions import CascadeInfrastructureError, CascadeInternalError
+from cascade.ygg.func import YggInfrastructureError, YggInternalError
 from cascade.ygg.registry import HostRegistry
 from cascade.ygg.reliability import DedupCache, InflightMessage, RetryPlanner
 from cascade.ygg.types import HostEndpoints, HostId, RetryPolicy, YggConfig
@@ -12,7 +12,7 @@ def test_registry_resolve_and_bulk_validation() -> None:
     registry = HostRegistry()
     registry.register(HostId("worker-a"), HostEndpoints(control="tcp://127.0.0.1:1001"))
     assert registry.resolve(HostId("worker-a"), "control") == "tcp://127.0.0.1:1001"
-    with pytest.raises(CascadeInternalError):
+    with pytest.raises(YggInternalError):
         registry.resolve(HostId("worker-a"), "bulk")
 
 
@@ -24,7 +24,7 @@ def test_registry_resolve_endpoints() -> None:
     assert resolved.control == "tcp://127.0.0.1:1001"
     assert resolved.bulk == "tcp://127.0.0.1:2001"
     # unregistered host raises
-    with pytest.raises(CascadeInternalError):
+    with pytest.raises(YggInternalError):
         registry.resolve_endpoints(HostId("worker-b"))
 
 
@@ -70,5 +70,5 @@ def test_retry_planner_exhaustion() -> None:
         attempts=2,
         sent_at_ns=time.time_ns() - 5_000_000,
     )
-    with pytest.raises(CascadeInfrastructureError):
+    with pytest.raises(YggInfrastructureError):
         planner.assert_not_exhausted(inflight)

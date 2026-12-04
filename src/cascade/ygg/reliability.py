@@ -9,7 +9,7 @@
 import time
 from dataclasses import dataclass
 
-from cascade.low.exceptions import CascadeInfrastructureError
+from cascade.ygg.func import YggInfrastructureError
 from cascade.ygg.types import HostId, Lane, RetryPolicy, YggConfig
 
 
@@ -77,7 +77,7 @@ class RetryPlanner:
         if now - inflight.sent_at_ns < policy.retry_interval_ms * 1_000_000:
             return
         if inflight.attempts >= self._max_attempts(policy):
-            raise CascadeInfrastructureError(
+            raise YggInfrastructureError(
                 f"ygg delivery exhausted for idx={inflight.idx}, host={inflight.host}, lane={inflight.lane}, attempts={inflight.attempts}"
             )
 
