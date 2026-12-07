@@ -1,6 +1,6 @@
 # Cascade Overall Review: Results
 
-Scope: `src/cascade` (excluding `src/earthkit`), reviewed against `docs/cascade/development/guideline.md`.
+Scope: `src/cascade` (excluding `src/earthkit`), reviewed against `docs/cascade/developer/guideline.md`.
 Items listed in `overallReviewState.md` as known/accepted are not repeated here.
 
 Each section is a self-contained task. It states the guideline element, the offending locations, and hints for fixing.
