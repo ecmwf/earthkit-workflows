@@ -30,7 +30,7 @@ from cascade.low.tracing import Microtrace, TaskLifecycle, clear_label, label, m
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class ExecutionContext:
     """A projection of JobInstance relevant to particular TaskSequence"""
 

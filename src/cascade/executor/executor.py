@@ -199,7 +199,7 @@ class Executor:
             host=self.host,
             maddress=self.mlistener.address,
             daddress=self.daddress,
-            workers=[
+            workers=tuple(
                 Worker(
                     worker_id=worker_id,
                     cpu=1,
@@ -207,7 +207,7 @@ class Executor:
                     memory_mb=1024,  # TODO better
                 )
                 for idx, worker_id in enumerate(self.workers.keys())
-            ],
+            ),
             url_base=url_base,
         )
         # Build the shared RunnerContext and save it to POSIX shared memory.

@@ -49,9 +49,9 @@ def act(bridge: Bridge, assignment: Assignment, reporter: Reporter) -> None:
 
     task_sequence = TaskSequence(
         worker=assignment.worker,
-        tasks=assignment.tasks,
-        publish=assignment.outputs,
-        extra_env=assignment.extra_env,
+        tasks=tuple(assignment.tasks),
+        publish=frozenset(assignment.outputs),
+        extra_env=tuple(assignment.extra_env),
         requires_new_worker=assignment.requires_new_worker,
     )
 

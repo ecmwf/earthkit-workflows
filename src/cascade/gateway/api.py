@@ -6,11 +6,11 @@
 # granted to it by virtue of its status as an intergovernmental organisation
 # nor does it submit to any jurisdiction.
 
-from dataclasses import dataclass, field
-from typing import Any, Union
+from typing import Annotated, Any, Literal
 
 import cloudpickle
 import pybase64
+from pydantic import Field
 
 from cascade.controller.report import JobId, JobProgress
 from cascade.low.core import DatasetId, JobInstance, JobInstanceRich, TaskId
@@ -20,8 +20,7 @@ from cascade.low.func import CascadeBaseModel
 CascadeGatewayAPI = CascadeBaseModel
 
 
-@dataclass
-class TroikaSpec:
+class TroikaSpec(CascadeGatewayAPI):
     """Requires the gateway to have been started with --troika_config pointing
     to some config.yml troika file. The connection must work (passwordlessly),
     and must allow for script being copied. The remote host must have a venv
@@ -32,25 +31,24 @@ class TroikaSpec:
     conn: str  # which connection from config.yml to pick
 
 
-@dataclass
-class LocalProcesses:
+class LocalProcesses(CascadeGatewayAPI):
     """Run controller and executors as local subprocesses on the gateway host."""
 
+    kind: Literal["local"] = "local"
     workers_per_host: int
     hosts: int
 
 
-@dataclass
-class SlurmCluster:
+class SlurmCluster(CascadeGatewayAPI):
     """Launch via Slurm (or troika wrapping Slurm) from the gateway host."""
 
+    kind: Literal["slurm"] = "slurm"
     workers_per_host: int
     hosts: int
     troika: TroikaSpec | None = None
 
 
-@dataclass
-class SshCluster:
+class SshCluster(CascadeGatewayAPI):
     """Launch controller and executors on remote nodes via SSH.
 
     Each URL is of the form [<username>@]<hostname>. The hostnames must be
@@ -60,6 +58,7 @@ class SshCluster:
     The earthkit-workflows package is installed on the fly via ``uv run --with``.
     """
 
+    kind: Literal["ssh"] = "ssh"
     controller_url: str  # e.g. "root@plain-cluster-main"
     worker_urls: list[str]  # e.g. ["root@plain-cluster-worker1", "root@plain-cluster-worker2"]
     workers_per_host: int
@@ -67,11 +66,10 @@ class SshCluster:
     ssh_config_path: str | None = None
 
 
-InfraSpec = Union[LocalProcesses, SlurmCluster, SshCluster]
+InfraSpec = Annotated[LocalProcesses | SlurmCluster | SshCluster, Field(discriminator="kind")]
 
 
-@dataclass
-class JobSpec:
+class JobSpec(CascadeGatewayAPI):
     job_instance: JobInstanceRich
     envvars: dict[str, str]
     infra_spec: InfraSpec

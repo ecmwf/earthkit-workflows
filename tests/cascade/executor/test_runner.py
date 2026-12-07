@@ -79,9 +79,9 @@ def test_runner(monkeypatch):
     # test 1: no tasks
     emptyTs = TaskSequence(
         worker=worker,
-        tasks=[],
-        publish=set(),
-        extra_env=[],
+        tasks=(),
+        publish=frozenset(),
+        extra_env=(),
     )
     job = JobInstance(tasks={}, edges=[])
     emptyRc = RunnerContext(
@@ -116,9 +116,9 @@ def test_runner(monkeypatch):
     t2ds = DatasetId(TaskId("t2"), "o")
     oneTaskTs = TaskSequence(
         worker=worker,
-        tasks=[TaskId("t2")],
-        publish={t2ds},
-        extra_env=[],
+        tasks=(TaskId("t2"),),
+        publish=frozenset({t2ds}),
+        extra_env=(),
     )
     oneTaskJob = JobInstance(tasks={TaskId("t2"): t2}, edges=[])
     oneTaskRc = RunnerContext(
@@ -154,9 +154,12 @@ def test_runner(monkeypatch):
     t3o = DatasetId(TaskId("t3b"), "o")
     twoTaskTs = TaskSequence(
         worker=worker,
-        tasks=[TaskId("t3a"), TaskId("t3b")],
-        publish={t3o},
-        extra_env=[],
+        tasks=(
+            TaskId("t3a"),
+            TaskId("t3b"),
+        ),
+        publish=frozenset({t3o}),
+        extra_env=(),
     )
     twoTaskJob = JobInstance(
         tasks={TaskId("t3a"): t3a, TaskId("t3b"): t3b},
@@ -213,9 +216,9 @@ def test_runner(monkeypatch):
     t4pOutputs = [DatasetId(TaskId(f"t4c{i}"), "o") for i in range(N)]
     t4TaskTs = TaskSequence(
         worker=worker,
-        tasks=[TaskId("t4g")] + [TaskId(f"t4c{i}") for i in range(N)],
-        publish=set(t4pOutputs),
-        extra_env=[],
+        tasks=(TaskId("t4g"), *(TaskId(f"t4c{i}") for i in range(N))),
+        publish=frozenset(t4pOutputs),
+        extra_env=(),
     )
     t4Job = JobInstance(
         tasks={TaskId("t4g"): t4g, **{TaskId(f"t4c{i}"): t4c for i in range(N)}},

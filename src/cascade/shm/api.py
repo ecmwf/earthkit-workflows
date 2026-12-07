@@ -43,7 +43,7 @@ class Comm(Protocol):
         raise NotImplementedError
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class GetRequest:
     key: str
 
@@ -56,7 +56,7 @@ class GetRequest:
         return cls(key=key)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class PurgeRequest:
     key: str
 
@@ -69,7 +69,7 @@ class PurgeRequest:
         return cls(key=key)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetStatusRequest:
     key: str
 
@@ -88,7 +88,7 @@ class DatasetStatus(int, Enum):
     not_present = auto()
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetStatusResponse:
     status: DatasetStatus
 
@@ -101,7 +101,7 @@ class DatasetStatusResponse:
         return cls(status=status)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class GetResponse:
     shmid: str
     l: int
@@ -122,7 +122,7 @@ class GetResponse:
         return cls(l=l, shmid=shmid, rdid=rdid, error=error, deser_fun=deser_fun)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class AllocateRequest:
     key: str
     l: int
@@ -139,7 +139,7 @@ class AllocateRequest:
         return cls(l=l, key=key, deser_fun=deser_fun)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class AllocateResponse:
     shmid: str
     error: str
@@ -154,7 +154,7 @@ class AllocateResponse:
         return cls(shmid=shmid, error=error)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class CloseCallback:
     key: str
     rdid: str
@@ -169,6 +169,7 @@ class CloseCallback:
         return cls(key=key, rdid=rdid)
 
 
+@dataclass(frozen=True, eq=True, slots=True)
 class EmptyCommand:
     def ser(self) -> bytes:
         return b""
@@ -178,19 +179,22 @@ class EmptyCommand:
         return cls()
 
 
+@dataclass(frozen=True, eq=True, slots=True)
 class ShutdownCommand(EmptyCommand):
     pass
 
 
+@dataclass(frozen=True, eq=True, slots=True)
 class StatusInquiry(EmptyCommand):
     pass
 
 
+@dataclass(frozen=True, eq=True, slots=True)
 class FreeSpaceRequest(EmptyCommand):
     pass
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class OkResponse:
     error: str = ""
 
@@ -203,7 +207,7 @@ class OkResponse:
         return cls(error=error)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class FreeSpaceResponse:
     free_space: int
 

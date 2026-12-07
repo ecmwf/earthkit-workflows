@@ -67,7 +67,7 @@ class LoggingConfig(CascadeBaseModel):
 DefaultLoggingConfig = LoggingConfig()
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class ProcessLogPaths:
     logs: str
     stdout: str

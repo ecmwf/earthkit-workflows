@@ -55,34 +55,34 @@ BackboneAddress = str  # eg zmq address
 ## Msgs
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class Syn:
     idx: int
     addr: BackboneAddress
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class Ack:
     idx: int
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class TaskSequence:
     worker: WorkerId  # worker for running those tasks
-    tasks: list[TaskId]  # to be executed in the given order
-    publish: set[DatasetId]  # set of outputs to be published
-    extra_env: list[tuple[str, str]]  # extra env var to set
+    tasks: tuple[TaskId, ...]  # to be executed in the given order
+    publish: frozenset[DatasetId]  # set of outputs to be published
+    extra_env: tuple[tuple[str, str], ...]  # extra env var to set
     requires_new_worker: bool = False  # whether the first task needs a freshly started worker
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class TaskFailure:
     worker: WorkerId
     task: TaskId | None
     detail: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class RunnerRestartRequest:
     # Sent by runner when it realizes it cant continue but a restart may help
     # For example when encountering pip install conflict with accumulated state
@@ -90,19 +90,19 @@ class RunnerRestartRequest:
     remainder: TaskSequence
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetPublished:
     origin: WorkerId | HostId
     ds: DatasetId
     transmit_idx: int | None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetPurge:
     ds: DatasetId
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetTransmitCommand:
     source: HostId
     target: HostId
@@ -111,7 +111,7 @@ class DatasetTransmitCommand:
     idx: int  # TODO consider using in tracing all over. Would need scheduler to assign it
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetPersistCommand:
     source: HostId
     ds: DatasetId
@@ -119,7 +119,7 @@ class DatasetPersistCommand:
     persist_params: str  # storage-type-specific serialization of params
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetTransmitPayloadHeader:
     confirm_address: BackboneAddress
     confirm_idx: int
@@ -127,32 +127,32 @@ class DatasetTransmitPayloadHeader:
     deser_fun: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetTransmitPayload:
     # NOTE separated into two submessages so that sending over wire can be done as two frames
     header: DatasetTransmitPayloadHeader
     value: bytes
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetTransmitFailure:
     host: HostId
     detail: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetPersistFailure:
     host: HostId
     detail: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetPersistSuccess:
     host: HostId
     ds: DatasetId
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetRetrieveCommand:
     target: HostId
     ds: DatasetId
@@ -160,30 +160,30 @@ class DatasetRetrieveCommand:
     retrieve_params: str  # storage-type-specific serialization of params
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetRetrieveFailure:
     host: HostId
     detail: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetRetrieveSuccess:
     host: HostId
     ds: DatasetId
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class ExecutorFailure:
     host: HostId
     detail: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class ExecutorExit:
     host: HostId
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class Worker:
     # NOTE keep in sync with low.core.Worker
     worker_id: WorkerId
@@ -192,26 +192,26 @@ class Worker:
     memory_mb: int
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class ExecutorRegistration:
     host: HostId
     maddress: BackboneAddress
     daddress: BackboneAddress
     url_base: str  # used for eg dist comms init
-    workers: list[Worker]
+    workers: tuple[Worker, ...]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class ExecutorShutdown:
     pass
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class WorkerReady:
     worker: WorkerId
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class WorkerShutdown:
     pass
 

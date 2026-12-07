@@ -45,7 +45,7 @@ def test_reporter_channel_sends_via_ygg() -> None:
                 job_id=JobId("test-job-1"),
                 current_status=JobProgress.progressed(0.5),
                 timestamp=monotonic_ns(),
-                results=[],
+                results=(),
             )
             channel.send(report)
 
@@ -76,7 +76,7 @@ def test_reporter_channel_reliable_delivery_ack_flow() -> None:
                 job_id=JobId("test-job-2"),
                 current_status=JobProgress.succeeded(),
                 timestamp=monotonic_ns(),
-                results=[],
+                results=(),
             )
             channel.send(report)
 
@@ -127,7 +127,7 @@ def test_reporter_sends_result() -> None:
                     received.append(deserialize(msg.payload))
 
             assert len(received) == 1
-            assert received[0].results == [(dataset_id, b"result-bytes")]
+            assert received[0].results == ((dataset_id, b"result-bytes"),)
         finally:
             reporter._close()
 
@@ -142,7 +142,7 @@ def test_reporter_dedup_retries_not_delivered_twice() -> None:
                 job_id=JobId("test-job-dedup"),
                 current_status=JobProgress.progressed(0.1),
                 timestamp=monotonic_ns(),
-                results=[],
+                results=(),
             )
             channel.send(report)
 
