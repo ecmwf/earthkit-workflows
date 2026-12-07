@@ -144,7 +144,7 @@ class MpWorkerProcessHandle(WorkerProcessHandle):
         self.process.kill()
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class WorkerSetup:
     """Per-worker identity: together with RunnerContext below, forms complete worker startup config"""
 
@@ -170,7 +170,7 @@ class WorkerSetup:
         )
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class RunnerContext:
     """The static runner configuration shared across all workers on an executor."""
 

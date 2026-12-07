@@ -12,7 +12,7 @@
 # Thus the caller always *must* use the return value and cease using the input.
 
 import logging
-from typing import Iterable, cast
+from typing import Iterable
 
 from cascade.controller.core import State
 from cascade.controller.report import Reporter
@@ -90,7 +90,7 @@ def notify(
         if isinstance(event, DatasetPublished):
             logger.debug(f"received {event=}")
             # NOTE here we'll need to distinguish memory-only and host-wide (shm) publications, currently all events mean shm
-            host = cast(HostId, event.origin) if not isinstance(event.origin, WorkerId) else event.origin.host
+            host = event.origin if not isinstance(event.origin, WorkerId) else event.origin.host
             context.host2ds[host][event.ds] = DatasetStatus.available
             context.ds2host[event.ds][host] = DatasetStatus.available
             state.consider_fetch(event.ds, host)

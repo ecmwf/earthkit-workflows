@@ -21,6 +21,7 @@ import cascade.executor.platform as platform
 from cascade.low.core import DatasetId, TaskId
 from cascade.low.exceptions import CascadeError, CascadeInfrastructureError, CascadeInternalError
 from cascade.low.execution_context import JobExecutionContext
+from cascade.low.func import CascadeBaseModel
 from cascade.ygg.api import YggNode
 from cascade.ygg.func import YggInfrastructureError, YggInternalError
 from cascade.ygg.types import HostEndpoints
@@ -30,8 +31,7 @@ logger = logging.getLogger(__name__)
 JobId = NewType("JobId", str)
 
 
-@dataclass
-class JobProgress:
+class JobProgress(CascadeBaseModel, frozen=True):
     started: bool
     completed: bool
     pct: str | None  # number in (0, 1) formatted as {:.2%} without the percent sign -- eg 0.10, 23.68
@@ -39,30 +39,30 @@ class JobProgress:
 
     @classmethod
     def failed(cls, failure: str) -> Self:
-        return cls(True, True, None, failure)
+        return cls(started=True, completed=True, pct=None, failure=failure)
 
     @classmethod
     def progressed(cls, pct: float) -> Self:
         progress = "{:.2%}".format(pct)[:-1]
-        return cls(True, False, progress, None)
+        return cls(started=True, completed=False, pct=progress, failure=None)
 
     @classmethod
     def succeeded(cls) -> Self:
-        return cls(True, True, None, None)
+        return cls(started=True, completed=True, pct=None, failure=None)
 
 
-JobProgressStarted = JobProgress(True, False, "0.00", None)
-JobProgressEnqueued = JobProgress(False, False, None, None)
+JobProgressStarted = JobProgress(started=True, completed=False, pct="0.00", failure=None)
+JobProgressEnqueued = JobProgress(started=False, completed=False, pct=None, failure=None)
 
 
-@dataclass
+@dataclass(frozen=True, eq=True, slots=True)
 class ControllerReport:
     job_id: JobId
     current_status: JobProgress | None
     timestamp: int
-    results: list[tuple[DatasetId, bytes]]
+    results: tuple[tuple[DatasetId, bytes], ...]
     completed_task: TaskId | None = None
-    planned_tasks: set[TaskId] | None = None
+    planned_tasks: frozenset[TaskId] | None = None
 
 
 def deserialize(raw: bytes) -> ControllerReport:
@@ -143,21 +143,21 @@ class Reporter:
             return
         pct = 1.0 - context.remaining / context.total
         logger.debug(f"reporting progress {pct=}")
-        report = ControllerReport(self.channel.job_id, JobProgress.progressed(pct), monotonic_ns(), [], completed_task)
+        report = ControllerReport(self.channel.job_id, JobProgress.progressed(pct), monotonic_ns(), (), completed_task)
         self.channel.send(report)
 
     def send_tasks_planned(self, task_ids: set[TaskId]) -> None:
         if self.channel is None:
             return
         logger.debug(f"reporting planned tasks {task_ids=}")
-        report = ControllerReport(self.channel.job_id, None, monotonic_ns(), [], None, task_ids)
+        report = ControllerReport(self.channel.job_id, None, monotonic_ns(), (), None, frozenset(task_ids))
         self.channel.send(report)
 
     def send_result(self, dataset: DatasetId, result: bytes) -> None:
         if self.channel is None:
             return
         logger.debug(f"uploading result {dataset=}")
-        report = ControllerReport(self.channel.job_id, None, monotonic_ns(), [(dataset, result)])
+        report = ControllerReport(self.channel.job_id, None, monotonic_ns(), ((dataset, result),))
         self.channel.send(report)
 
     def send_failure_and_log(self, ex: BaseException) -> None:
@@ -167,7 +167,7 @@ class Reporter:
             logger.exception(f"reporting a controller crash: {ex!r}")
             if not isinstance(ex, CascadeError):
                 ex = CascadeInfrastructureError("crash in controller", parent=ex)
-            report = ControllerReport(self.channel.job_id, JobProgress.failed(repr(ex)), monotonic_ns(), [])
+            report = ControllerReport(self.channel.job_id, JobProgress.failed(repr(ex)), monotonic_ns(), ())
             self._finalize(report)
         else:
             logger.warning(f"ignoring a controller crash: {ex!r}")
@@ -175,7 +175,7 @@ class Reporter:
     def success(self) -> None:
         if self.channel is not None:
             logger.debug("reporter sending success")
-            self._finalize(ControllerReport(self.channel.job_id, JobProgress.succeeded(), monotonic_ns(), []))
+            self._finalize(ControllerReport(self.channel.job_id, JobProgress.succeeded(), monotonic_ns(), ()))
         else:
             # NOTE this warns even in the no-gateway case where its expected, but we dont care
             logger.warning("reporter ignoring a success due to no channel")

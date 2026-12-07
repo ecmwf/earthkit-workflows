@@ -1,6 +1,6 @@
 # Cascade Overall Review: Results
 
-Scope: `src/cascade` (excluding `src/earthkit`), reviewed against `docs/cascade/development/guideline.md`.
+Scope: `src/cascade` (excluding `src/earthkit`), reviewed against `docs/cascade/developer/guideline.md`.
 Items listed in `overallReviewState.md` as known/accepted are not repeated here.
 
 Each section is a self-contained task. It states the guideline element, the offending locations, and hints for fixing.
@@ -24,40 +24,6 @@ Line numbers refer to the reviewed commit and may drift.
 - Re-export the needed names from `shm/api.py` or `shm/client.py` (errors, a `start_server`-style entrypoint) and from `ygg/api.py` (`HostEndpoints`, context helpers).
 - For the gateway: add a supported `YggNode` API exposing a pollable handle (eg `YggNode.pollables()` or `register_into(poller)`), and an `advertised_address` constructor parameter instead of overwriting `control_address`.
 - `executor.comms` legacy usage of `ygg.transport` disappears with the ygg migration (see `changeSpecs/ygg_comm_layer`); still, re-export from `ygg.api` in the interim.
-
----
-
-## 4. [P2] Gateway API contracts not expressed as `CascadeBaseModel`
-
-**Guideline**: Common Code Guidelines -- objects crossing a boundary to a non-Cascade party (external client, json) use pydantic via `CascadeBaseModel`.
-
-**Breach**:
-- `src/cascade/gateway/api.py:23-77`: `TroikaSpec`, `LocalProcesses`, `SlurmCluster`, `SshCluster`, `JobSpec` are plain mutable `@dataclass`es embedded in pydantic requests sent by external clients. `extra="forbid"` from `CascadeBaseModel` does not apply to them, and `InfraSpec` is an undiscriminated `Union` (`LocalProcesses` and `SlurmCluster` share all required fields, resolution relies on pydantic smart-union heuristics).
-- `src/cascade/controller/report.py:31` `JobProgress` is a plain mutable dataclass, yet it is exposed to external clients through `api.JobProgressResponse.progresses`. Module-level instances `JobProgressStarted` / `JobProgressEnqueued` (`report.py:52-53`) are shared by every `Job` in `gateway/router.py` (`router.py:103`), so any in-place mutation would corrupt all jobs.
-
-**Hints**:
-- Convert the infra specs and `JobSpec` to `CascadeBaseModel`; add a `kind: Literal["local", "slurm", "ssh"]` discriminator field and use `Field(discriminator="kind")`.
-- Make `JobProgress` a `CascadeBaseModel` (frozen) or a frozen dataclass; if it stays a dataclass, split the external representation (pydantic) from the internal controller-to-gateway message.
-
----
-
-## 5. [P2] Inter-process dataclasses not `frozen=True, eq=True, slots=True`
-
-**Guideline**: Common Code Guidelines -- for Cascade-internal cross-process contracts use `@dataclass(frozen=True, eq=True, slots=True)`; keep objects plain, stateless, frozen.
-
-**Breach** (non-exhaustive, all cross a process boundary):
-- `src/cascade/executor/msg.py`: every message class (`frozen=True` only). Additionally `TaskSequence` (list/set fields) and `ExecutorRegistration` (list field) are declared frozen+eq, hence hashable, but `hash()` fails at runtime; `Listener.acked: set[Syn]` relies on hashing `Syn` only.
-- `src/cascade/shm/api.py:46-206`: all request/response classes; `EmptyCommand` subclasses are plain classes.
-- `src/cascade/ygg/types.py:17-54`, `src/cascade/ygg/protocol.py:18-27`
-- `src/cascade/low/core.py:72` (`DatasetId`), `low/core.py:177` (`WorkerId`)
-- `src/cascade/executor/runner/setup.py:147` (`WorkerSetup`, passed via envvar), `setup.py:173` (`RunnerContext`, passed via shm; missing explicit `eq=True`)
-- `src/cascade/controller/report.py:31,56` (`JobProgress`, `ControllerReport`): not frozen at all, pickled to the gateway
-- process-local value objects should follow the same convention for consistency (lower priority): `executor/runner/runner.py:33` (`ExecutionContext`), `deployment/logging/__init__.py:70` (`ProcessLogPaths`, missing explicit `eq=True`), `executor/platform/gpu.py:88` (`GpuInfo`)
-
-**Hints**:
-- Apply `@dataclass(frozen=True, eq=True, slots=True)` uniformly; python >= 3.11 handles pickling of frozen slotted dataclasses.
-- For messages with collection fields, switch to `tuple`/`frozenset` so that the generated `__hash__` is valid.
-- Run the full test suite after the change; `dataclasses.replace` (used in `executor.py:493`) keeps working with slots.
 
 ---
 

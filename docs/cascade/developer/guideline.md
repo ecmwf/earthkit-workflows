@@ -10,7 +10,7 @@ It is to be understood as guidance on top of the tooling (type checker, linters,
   * keep the pyproject.toml in sync with uv.lock. When you add a new dependency or update a constraint in pyproject, run the corresponding `uv lock` command
 * utilize `just` for command running. `just val` is the "all typechecking and testing". Always run this prior to a commit, and also utilize pre-commit with prek
   * during development, utilize granular validation: first run type checking, then unit tests for the code you have created or changed, then the baseline integration test scenario
-  * don't change formatting on a whim. When you notice a bug or breach of guidelines that is not related to or affecting your current task, do not fix it, but instead make a note of it by appending to the file `docs/cascade/development/vent.md`
+  * don't change formatting on a whim. When you notice a bug or breach of guidelines that is not related to or affecting your current task, do not fix it, but instead make a note of it by appending to the file `docs/cascade/developer/vent.md`
 * if you need to consult CI/CD pipelines, check GitHub Actions workflows in `.github/workflows/`. However, for regular work, relying on `justfile` is enough as the CI/CD mostly calls it as well.
 
 # Common Code Guidelines

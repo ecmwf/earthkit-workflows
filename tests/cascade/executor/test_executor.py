@@ -121,7 +121,7 @@ def test_executor():
             host=HostId("executor1executor"),
             maddress=m1,
             daddress=d1,
-            workers=[
+            workers=tuple(
                 Worker(
                     worker_id=WorkerId(HostId("executor1executor"), f"w{i}"),
                     cpu=1,
@@ -129,7 +129,7 @@ def test_executor():
                     memory_mb=1024,
                 )
                 for i in range(4)
-            ],
+            ),
             url_base="tcp://localhost",
         )
         assert len(ms) >= 1
@@ -141,7 +141,15 @@ def test_executor():
         w0 = WorkerId(HostId("executor1executor"), "w0")
         callback(
             m1,
-            TaskSequence(worker=w0, tasks=[TaskId("source"), TaskId("sink")], publish={sink_o}, extra_env=[]),
+            TaskSequence(
+                worker=w0,
+                tasks=(
+                    TaskId("source"),
+                    TaskId("sink"),
+                ),
+                publish=frozenset({sink_o}),
+                extra_env=(),
+            ),
         )
         # NOTE we need to expect source_o dataset too, because of no finegraining for host-wide and worker-only
         expected = {
@@ -190,7 +198,7 @@ def test_executor():
                     logger.debug(f"about to remove received message {m}")
                     assert isinstance(m, (Ack, DatasetPublished))
                     expected.remove(m)
-        callback(m1, TaskSequence(worker=w0, tasks=[TaskId("sink")], publish={sink_o}, extra_env=[]))
+        callback(m1, TaskSequence(worker=w0, tasks=(TaskId("sink"),), publish=frozenset({sink_o}), extra_env=()))
         expected = [
             DatasetPublished(w0, ds=sink_o, transmit_idx=None),
         ]

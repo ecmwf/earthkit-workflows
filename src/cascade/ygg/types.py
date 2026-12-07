@@ -14,19 +14,19 @@ Lane = Literal["control", "bulk"]
 HostId = NewType("HostId", str)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class HostEndpoints:
     control: str
     bulk: str | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class RetryPolicy:
     retry_interval_ms: int
     max_retries: int
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class YggConfig:
     control: RetryPolicy = RetryPolicy(retry_interval_ms=500, max_retries=20)
     bulk: RetryPolicy = RetryPolicy(retry_interval_ms=4_000, max_retries=10)
@@ -46,7 +46,7 @@ class YggConfig:
         return self.bulk_delivery
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class IncomingMessage:
     payload: bytes
     lane: Lane

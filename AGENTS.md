@@ -6,7 +6,7 @@ Ideally, you will work in one at the time in a single PR, or when a PR touches b
 
 When developing Cascade, you *must* consult:
 1. docs/cascade/architecture.md for a brief overiew of the system,
-2. docs/cascade/development/guideline.md for best practices and design requirements.
+2. docs/cascade/developer/guideline.md for best practices and design requirements.
 
 When developing earthkit-workflows, follow best pythonic practices.
 

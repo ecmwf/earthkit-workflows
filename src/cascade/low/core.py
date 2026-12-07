@@ -69,7 +69,7 @@ class TaskDefinition(CascadeBaseModel):
 TaskId = NewType("TaskId", str)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class DatasetId:
     task: TaskId
     output: str
@@ -174,7 +174,7 @@ def hostId2localIdx(host: HostId) -> int:
     return 0
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class WorkerId:
     host: HostId
     worker: str

@@ -20,7 +20,7 @@ import time
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass
-from typing import Collection, Iterable
+from typing import AbstractSet, Collection, Iterable
 
 import cascade.gateway.api as api
 from cascade.controller.report import (
@@ -217,7 +217,7 @@ class JobRouter:
         progress: JobProgress | None,
         timestamp: int,
         completed_task: TaskId | None = None,
-        planned_tasks: set[TaskId] | None = None,
+        planned_tasks: AbstractSet[TaskId] | None = None,
     ) -> None:
         if progress is None and completed_task is None and not planned_tasks:
             return
@@ -246,7 +246,7 @@ class JobRouter:
             job.progress = progress
         if progress.completed and not was_completed:
             if progress.failure is None:
-                job.progress = JobProgress(job.progress.started, True, job.progress.pct, job.progress.failure)
+                job.progress = job.progress.model_copy(update={"completed": True})
             self.job_became_completed(job_id)
 
     def put_result(self, job_id: JobId, dataset_id: DatasetId, result: bytes) -> None:

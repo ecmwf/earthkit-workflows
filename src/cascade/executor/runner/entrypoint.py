@@ -71,8 +71,8 @@ def task_sequence_remainder(taskSequence: TaskSequence, cut: TaskId) -> TaskSequ
 
     return TaskSequence(
         worker=taskSequence.worker,
-        tasks=remainder,
-        publish={ds for ds in taskSequence.publish if ds.task in remainder_set},
+        tasks=tuple(remainder),
+        publish=frozenset(ds for ds in taskSequence.publish if ds.task in remainder_set),
         extra_env=taskSequence.extra_env,
         requires_new_worker=False,  # the remainder is run in the worker that was just restarted
     )

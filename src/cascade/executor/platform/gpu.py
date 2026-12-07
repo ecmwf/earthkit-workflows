@@ -85,7 +85,7 @@ def _visible_devices_restriction() -> set[int] | None:
     return {int(v) for v in value.split(",")}
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class GpuInfo:
     """Describes the gpu capabilities of the current physical machine.
 

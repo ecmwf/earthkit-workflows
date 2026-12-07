@@ -13,13 +13,13 @@ _TAG_SYN = b"S"
 _TAG_ACK = b"A"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class Syn:
     idx: int
     ack_address: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=True, slots=True)
 class Ack:
     idx: int
 

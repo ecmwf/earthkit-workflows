@@ -1,6 +1,6 @@
 # Cascade Overall Review: Known State
 
-This file lists findings that a review of `src/cascade` against `docs/cascade/development/guideline.md` should *not* report again.
+This file lists findings that a review of `src/cascade` against `docs/cascade/developer/guideline.md` should *not* report again.
 Two categories: known breaches that are already tracked elsewhere, and patterns that look like breaches but are accepted.
 The open findings of the latest review are in `overallReviewResult.md`.
 
