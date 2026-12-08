@@ -263,9 +263,15 @@ standalone library later if warranted.
   of resolving `E |= C` and where in spacetime it would happen. We pay it currently at the latest
   possible time on the worker because there it has to be paid anyway. Doing it during preschedule
   is combinatorially explosive (we don't know the assignemnt), during assign it degrades latency.
+  - Evaluating `E |= C` is reliably fast when all elements of C are already present in E. If that
+    will be the dominant case for a particular Graph, it suggest that there is not much advantage
+    to gain by smart scheduling, ie, the source-close nodes dominate the environment resolution.
+    It is only when sink-close nodes have a flipping power over E via their C's when the
+    environment scheduling matters.
 - Given how coupled the Anemoi stack currently is, we tend to have one big task at the beginning
   with torch dependency, and then subsequent tasks adding nothing big and being compatible by it
   by virtue of anemoi dependency included -- so I would say "due to current graphs, priority low".
+  - In particular, this is the "source-close nodes dominate" from previous point.
 - Concerns aside, there are many good ideas here that we should work on further. I like the most:
   - Warming uv cache, precreating venvs to fit the expected task -- this can overlap with waiting
     on dataset transfer and other delays!
@@ -274,3 +280,17 @@ standalone library later if warranted.
   - Reducing specifier sets to a few known in advance and pre-computing `E |= C` semi-manually
     (conceptually the same thing as `profile` of the run), allowing scheduler to make fast and
     confident decisions during `assign`
+    - This is actually natural -- in the FIAB case, the C is determined by the block graph, which
+      has another advantage of being small (ten-ish nodes). In principle, we could create a lock
+      per block (either by the block author or at graph compile time). This could be done either
+      naively (evaluate each block in isolation) which risks lower compatibility than theoretically
+      possible, or smartly (lookahead in the whole block graph, multiple solutions) which would
+      be optimal but perhaps more fitting to profile-like information, not compute-on-every-compile.
+      We could then extend the job request with venv hint structure, where there would be top
+      level locks and each task would point to one such. Cascade would then precreate venvs on
+      every worker and keep them frozen during worker's lifetime. Alternatively, if we don't want
+      the FIAB block design to seep into Cascade, we could do the calculation at Cascade, recovering
+      the structure by calculating number of unique C's over the task graph (for block-derived task
+      graph, this recovers perfectly, but works for some other non-block task graphs as well).
+      To state explicitly -- the three biggest advantages of this approach is low problem size (block
+      graph), no extra scheduler work at all, frozen pre-created venvs.
