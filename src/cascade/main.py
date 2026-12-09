@@ -20,7 +20,7 @@ import orjson
 import cascade.executor.platform as platform
 from cascade.controller.impl import run
 from cascade.controller.report import Reporter
-from cascade.deployment.logging import DefaultLoggingConfig, LoggingConfig, init_from_cliparam, init_from_obj
+from cascade.deployment.logging import LoggingConfig, init_from_cliparam, init_from_obj, parse_cliparam, process_log_paths
 from cascade.executor.bridge import Bridge
 from cascade.executor.comms import callback
 from cascade.executor.executor import Executor, address_of
@@ -43,7 +43,7 @@ def launch_executor(
     loggingConfig: LoggingConfig,
     url_base: str,
 ):
-    init_from_obj(loggingConfig, "executor")
+    init_from_obj(loggingConfig, process_log_paths(loggingConfig, "executor"))
     # NOTE we install explicitly as we may be a forkserver/spawn child, or a standalone process
     platform.install_sigterm_exit()
     executor: Executor | None = None
@@ -103,7 +103,7 @@ def run_locally(
                     portBase + 1 + i * 10,
                     localIdx2hostId(i),
                     None,
-                    loggingConfig.withContext(f"host_{i}"),
+                    loggingConfig.withContext(host=f"host_{i}"),
                     "tcp://localhost",
                 ),
             )
@@ -196,7 +196,7 @@ def main_dist(
         run(jobInstanceRich, b, preschedule, reporter)
 
     else:
-        loggingConfig = init_from_cliparam(loggingConfigSer, f"executor_{idx}")
+        loggingConfig = parse_cliparam(loggingConfigSer, "executor").withContext(host=f"host_{idx}")
         launch_executor(
             jobInstanceRich,
             controller_url,

@@ -8,6 +8,7 @@
 
 """Spawning for SlurmCluster infra spec."""
 
+import datetime as dt
 import logging
 import shlex
 import stat
@@ -19,7 +20,7 @@ from pathlib import Path
 import orjson
 
 from cascade.controller.report import JobId
-from cascade.deployment.logging import LoggingConfig
+from cascade.deployment.logging import LoggingConfig, created_at_token
 from cascade.gateway.api import JobSpec, SlurmCluster
 from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range
 from cascade.gateway.spawning.wheels import EkwInstallSpec
@@ -64,6 +65,7 @@ def spawn_slurm(
     addr: str,
     job_id: JobId,
     loggingConfig: LoggingConfig,
+    enqueued_at: dt.datetime,
     infra: SlurmCluster,
     shared_path: str | None,
     install_spec: EkwInstallSpec | None,
@@ -86,7 +88,7 @@ def spawn_slurm(
     with open(job_instance_path, "wb") as f:
         f.write(orjson.dumps(job_spec.job_instance.model_dump()))
 
-    logging_ser = loggingConfig.withContext(f"job_{job_id}").ser_cliparam()
+    logging_ser = loggingConfig.withContext(jobId=job_id, createdAt=created_at_token(enqueued_at)).ser_cliparam()
     exports = {
         **job_spec.envvars,
         "EXECUTOR_HOSTS": str(infra.hosts),

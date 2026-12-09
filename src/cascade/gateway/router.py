@@ -13,6 +13,7 @@
 - directly responds to JobProgressRequest and ResultRetrievalRequest from memory
 """
 
+import datetime as dt
 import logging
 import os
 import signal
@@ -79,6 +80,8 @@ class JobRouter:
         self.max_jobs_history = max_jobs_history
         self.max_queue_length = max_queue_length
         self.jobs_queue: OrderedDict[JobId, api.JobSpec] = OrderedDict()
+        # NOTE UTC enqueue time per job, dropped when the job leaves the queue or is evicted
+        self.enqueued_at: dict[JobId, dt.datetime] = {}
         # NOTE may contain jobs already evicted from `jobs`, if their processes are still running
         self.procs: dict[JobId, SpawnedJob] = {}
         # NOTE completed jobs whose processes we have not yet collected -- the completion report arrives
@@ -99,6 +102,7 @@ class JobRouter:
             return
 
         job_id, job_spec = self.jobs_queue.popitem(False)
+        enqueued_at = self.enqueued_at.setdefault(job_id, dt.datetime.now(dt.timezone.utc))
         full_addr = self._ygg.control_address
         logger.debug(f"will spawn job {job_id} and listen on {full_addr}")
         self.jobs[job_id] = Job(JobProgressStarted, -1, {}, set(), set())
@@ -107,6 +111,7 @@ class JobRouter:
             full_addr,
             job_id,
             self.loggingConfig,
+            enqueued_at,
             self.troika_config,
             self.shared_path,
             self.install_spec,
@@ -121,6 +126,7 @@ class JobRouter:
             lambda: JobId(str(uuid.uuid4())),
         )
         self.jobs_queue[job_id] = job_spec
+        self.enqueued_at[job_id] = dt.datetime.now(dt.timezone.utc)
         self.job_submission_order.append(job_id)
         self.maybe_spawn()
         return job_id, None
@@ -161,6 +167,7 @@ class JobRouter:
                 continue
             # NOTE procs of the evicted job, if not yet reaped, stay in `procs` and `pending_reap`
             del self.jobs[job_id]
+            self.enqueued_at.pop(job_id, None)
             self.job_submission_order.pop(index)
             self.completed_jobs -= 1
         if self.completed_jobs > self.max_jobs_history:
@@ -336,6 +343,7 @@ class JobRouter:
         # NOTE we dequeue first, so that no new job gets spawned as the terminated ones complete
         for job_id in queued:
             self.jobs_queue.pop(job_id)
+            self.enqueued_at.pop(job_id, None)
             self.jobs[job_id] = Job(JobProgress.failed("terminated by gateway before start"), -1, {}, set(), set())
             self.completed_jobs += 1
 
