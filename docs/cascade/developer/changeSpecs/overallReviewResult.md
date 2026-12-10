@@ -209,16 +209,6 @@ Note: the duplication with `ygg` itself is tracked (see `overallReviewState.md`)
 
 ---
 
-## 22. [P1] Unquoted envvar exports in generated shell commands
-
-**Guideline**: safety and soundness.
-
-**Breach**: `src/cascade/gateway/spawning/troika.py:36` and `src/cascade/gateway/spawning/ssh.py:88` build `export {k}={v}` without quoting, whereas `slurm.py:46` uses `shlex.quote`. Values with spaces, `;`, `$` break the job or execute arbitrary shell.
-
-**Hints**: use `shlex.quote(v)` (and validate `k.isidentifier()`), sharing a helper with `slurm.write_slurm_exports`.
-
----
-
 ## 23. [P1] `get_mp_ctx` tuple-vs-string bug
 
 **Guideline**: safety and soundness.

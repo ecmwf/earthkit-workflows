@@ -10,7 +10,6 @@
 
 import datetime as dt
 import logging
-import shlex
 import stat
 import subprocess
 import tempfile
@@ -22,7 +21,7 @@ import orjson
 from cascade.controller.report import JobId
 from cascade.deployment.logging import LoggingConfig, LoggingKey, created_at_token
 from cascade.gateway.api import JobSpec, SlurmCluster
-from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range
+from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range, shell_export_lines
 from cascade.gateway.spawning.wheels import EkwInstallSpec
 from cascade.low.exceptions import CascadeUserError
 
@@ -42,10 +41,7 @@ def stage_text_resource(resource_name: str, dest: Path) -> None:
 
 def write_slurm_exports(dest: Path, exports: dict[str, str]) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    lines: list[str] = []
-    for key, value in exports.items():
-        lines.append(f"export {key}={shlex.quote(value)}")
-    body = "\n".join(lines) + "\n"
+    body = "\n".join(shell_export_lines(exports)) + "\n"
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=dest.parent, delete=False) as tmp:
         tmp.write(body)
         tmp_path = Path(tmp.name)

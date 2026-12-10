@@ -17,7 +17,7 @@ import orjson
 
 from cascade.controller.report import JobId
 from cascade.gateway.api import JobSpec, SlurmCluster, TroikaSpec
-from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range
+from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range, shell_export_lines
 
 logger = logging.getLogger(__name__)
 
@@ -32,8 +32,8 @@ def spawn_troika_singlehost(
 ) -> SpawnedJob:
     script = "#!/bin/bash\n"
     script += f"source {troika.venv}\n"
-    for k, v in job_spec.envvars.items():
-        script += f"export {k}={v}\n"
+    for line in shell_export_lines(job_spec.envvars):
+        script += f"{line}\n"
 
     job_json_path = f"/tmp/cascJob.{job_id}.json"
     with open(job_json_path, "wb") as f:

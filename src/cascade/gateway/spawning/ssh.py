@@ -17,7 +17,7 @@ import orjson
 from cascade.controller.report import JobId
 from cascade.deployment.logging import LoggingConfig, LoggingKey, created_at_token
 from cascade.gateway.api import JobSpec, SshCluster
-from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range, ssh_args
+from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range, shell_export_lines, ssh_args
 from cascade.gateway.spawning.wheels import EkwInstallSpec, node_install_spec
 from cascade.low.exceptions import CascadeUserError
 
@@ -87,7 +87,7 @@ def spawn_ssh(
 
     def _build_dist_cmd(node_url: str, idx: int, report_arg: list[str]) -> list[str]:
         node_ek = node_ek_specs[node_url]
-        env_exports = "".join(f"export {k}={v}; " for k, v in job_spec.envvars.items())
+        env_exports = "".join(f"{line}; " for line in shell_export_lines(job_spec.envvars))
         dist_args = [
             "python",
             "-m",
