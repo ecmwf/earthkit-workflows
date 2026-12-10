@@ -30,11 +30,17 @@ import cascade.executor.platform.gpu as gpu
 import cascade.executor.runner.setup as runner_setup
 import cascade.shm.api as shm_api
 import cascade.shm.client as shm_client
+import cascade.shm.server
 from cascade.deployment.logging import LoggingConfig, as_dict_config, process_log_paths
-from cascade.executor.comms import GraceWatcher, Listener, ReliableSender, callback, worker_address
-from cascade.executor.comms import default_message_resend_ms as resend_grace_ms
-from cascade.executor.comms import default_timeout_ms as comms_default_timeout_ms
-from cascade.executor.config import logging_config, logging_config_filehandler
+from cascade.executor.comms import (
+    GraceWatcher,
+    Listener,
+    ReliableSender,
+    callback,
+    default_message_resend_ms,
+    default_timeout_ms,
+    worker_address,
+)
 from cascade.executor.data_server import start_data_server
 from cascade.executor.msg import (
     Ack,
@@ -59,15 +65,14 @@ from cascade.executor.msg import (
     WorkerShutdown,
 )
 from cascade.executor.runner.setup import RunnerContext, WorkerProcessHandle
-from cascade.low.core import DatasetId, HostId, JobInstanceRich, TaskId, WorkerId, hostId2localIdx
-from cascade.low.exceptions import CascadeError, CascadeInfrastructureError, CascadeInternalError, CascadeUserError, des, ser
+from cascade.low.core import DatasetId, HostId, JobInstanceRich, WorkerId, hostId2localIdx
+from cascade.low.exceptions import CascadeInfrastructureError, CascadeInternalError, CascadeUserError, des, ser
 from cascade.low.func import md5hash24
 from cascade.low.tracing import TaskLifecycle, label, mark
 from cascade.low.views import param_source
-from cascade.shm.server import entrypoint as shm_server
 
 logger = logging.getLogger(__name__)
-heartbeat_grace_ms = 2 * comms_default_timeout_ms
+heartbeat_grace_ms = 2 * default_timeout_ms
 
 # messages from the data server which need to go to controller, but have no additional logic here
 JustForwardToController = DatasetTransmitFailure | DatasetPersistSuccess | DatasetPersistFailure | DatasetRetrieveFailure
@@ -166,14 +171,14 @@ class Executor:
     def _init_side_effects(self, controller_address: BackboneAddress, portBase: int, shm_vol_gb: int | None, url_base: str) -> None:
         # NOTE following inits are with potential side effects
         self.mlistener = Listener(address_of(portBase))
-        self.sender = ReliableSender(self.mlistener.address, resend_grace_ms)
+        self.sender = ReliableSender(self.mlistener.address, default_message_resend_ms)
         self.sender.add_host(HostId("controller"), controller_address)
         # TODO make the shm server params configurable
         shm_port = f"/tmp/cascShmSock-{uuid.uuid4()}"  # portBase + 2
         shm_api.publish_socket_addr(shm_port)
         logger.debug("about to start an shm process")
         self.shm_process = platform.get_mp_ctx("executor-shm").Process(
-            target=shm_server,
+            target=cascade.shm.server.entrypoint,
             kwargs={
                 "capacity": shm_vol_gb * (1024**3) if shm_vol_gb else None,
                 "logging_config": as_dict_config(self.loggingConfig, process_log_paths(self.loggingConfig, "shm")),
@@ -423,7 +428,7 @@ class Executor:
         logger.debug("entering recv loop")
         while not self.terminating:
             try:
-                for m in self.mlistener.recv_messages(resend_grace_ms):
+                for m in self.mlistener.recv_messages(default_message_resend_ms):
                     logger.debug(f"received {type(m)}")
                     # from controller
                     if isinstance(m, TaskSequence):
@@ -475,7 +480,7 @@ class Executor:
                         break
                     # from entrypoint
                     elif isinstance(m, WorkerReady):
-                        if not m.worker in self.worker_awaits:
+                        if m.worker not in self.worker_awaits:
                             logger.warning(f"unexpectedly gotten WorkerReady from {m.worker}, assuming double send")
                         else:
                             handle = self.workers[m.worker]

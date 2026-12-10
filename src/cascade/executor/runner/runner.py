@@ -12,7 +12,6 @@ Just io handling (ie, using Memory api), tracing and callable invocation
 """
 
 import logging
-import os
 from collections.abc import Generator
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
@@ -21,7 +20,6 @@ from typing import Any, Callable
 
 from cascade.deployment.isolator import dump_isolation
 from cascade.executor.msg import BackboneAddress
-from cascade.executor.platform import get_fdcount
 from cascade.executor.runner.memory import Memory
 from cascade.low.core import DatasetId, TaskDefinition, TaskId, TaskInstance
 from cascade.low.exceptions import CascadeError, CascadeInternalError, CascadeUserError

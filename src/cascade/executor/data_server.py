@@ -15,8 +15,7 @@ large data object.
 
 import logging
 import logging.config
-from concurrent.futures import ALL_COMPLETED, FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from concurrent.futures import Executor as PythonExecutor
+from concurrent.futures import ALL_COMPLETED, FIRST_COMPLETED, Executor, Future, ThreadPoolExecutor, wait
 from time import time_ns
 from typing import Any, cast
 
@@ -70,7 +69,7 @@ class DataServer:
         self.dlistener = Listener(daddress)
         self.terminating = False
         self.cap = 2
-        self.ds_proc_tp: PythonExecutor = ThreadPoolExecutor(max_workers=self.cap)
+        self.ds_proc_tp: Executor = ThreadPoolExecutor(max_workers=self.cap)
         self.futs_in_progress: dict[
             DatasetTransmitCommand | DatasetTransmitPayload | DatasetPersistCommand | DatasetRetrieveCommand, Future
         ] = {}

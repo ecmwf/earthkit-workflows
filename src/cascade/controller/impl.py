@@ -15,7 +15,7 @@ from cascade.controller.notify import notify
 from cascade.controller.report import Reporter
 from cascade.executor.bridge import Bridge, Event
 from cascade.executor.checkpoints import list_persisted_datasets
-from cascade.low.core import JobInstance, JobInstanceRich, type_dec
+from cascade.low.core import JobInstanceRich, type_dec
 from cascade.low.exceptions import CascadeUserError
 from cascade.low.execution_context import init_context
 from cascade.low.tracing import ControllerPhases, Microtrace, label, mark, timer

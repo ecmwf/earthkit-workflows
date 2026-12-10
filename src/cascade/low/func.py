@@ -48,7 +48,7 @@ def maybe_head(v: Iterable[T]) -> Optional[T]:
 def assert_never(v: Any) -> NoReturn:
     """For exhaustive enumm checks etc"""
     # TODO once we switch to ecpy util this needs to be redone/preserved
-    from cascade.low.exceptions import CascadeInternalError  # *exceptional in-body import*
+    from cascade.low.exceptions import CascadeInternalError  # in-body import: keeps this module free of import-time dependencies
 
     raise CascadeInternalError(f"unexpected value in exhaustive check: {v!r}")
 
@@ -85,7 +85,9 @@ class Either(Generic[T, E]):
         if self.e:
             if not raiser:
                 # TODO once we switch to ecpy util this needs to be redone/preserved
-                from cascade.low.exceptions import CascadeInternalError  # *exceptional in-body import*
+                from cascade.low.exceptions import (
+                    CascadeInternalError,  # in-body import: keeps this module free of import-time dependencies
+                )
 
                 raise CascadeInternalError(f"Either contains error: {self.e}")
             else:

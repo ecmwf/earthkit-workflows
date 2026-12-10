@@ -22,7 +22,7 @@ import cascade.gateway.api as api
 from cascade.deployment.logging import init_gateway_from_cliparam
 from cascade.gateway.client import parse_request, serialize_response
 from cascade.gateway.router import JobRouter
-from cascade.gateway.spawning import EkwInstallSpec, prepare_install_spec
+from cascade.gateway.spawning import prepare_install_spec
 from cascade.low.exceptions import CascadeInternalError
 from cascade.ygg.api import YggNode
 from cascade.ygg.types import Address

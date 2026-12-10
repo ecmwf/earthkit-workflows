@@ -11,7 +11,6 @@
 import logging
 import logging.config
 from concurrent.futures import ThreadPoolExecutor
-from time import perf_counter_ns
 from typing import Any
 
 import fire
@@ -22,12 +21,10 @@ from cascade.controller.impl import run
 from cascade.controller.report import Reporter
 from cascade.deployment.logging import LoggingConfig, LoggingKey, init_from_cliparam, init_from_obj, parse_cliparam, process_log_paths
 from cascade.executor.bridge import Bridge
-from cascade.executor.comms import callback
-from cascade.executor.executor import Executor, address_of
-from cascade.executor.msg import BackboneAddress, ExecutorShutdown
-from cascade.low.core import DatasetId, HostId, JobInstance, JobInstanceRich, globalIdx2hostId, localIdx2hostId
+from cascade.executor.executor import Executor
+from cascade.executor.msg import BackboneAddress
+from cascade.low.core import DatasetId, HostId, JobInstanceRich, globalIdx2hostId, localIdx2hostId
 from cascade.low.exceptions import CascadeInfrastructureError
-from cascade.low.func import msum
 from cascade.scheduler.precompute import precompute
 
 logger = logging.getLogger(__name__)
@@ -60,7 +57,7 @@ def launch_executor(
         )
         executor.register()
         executor.recv_loop()
-    except Exception as e:
+    except Exception:
         # NOTE we log this to get the stacktrace into the logfile
         # NOTE we do *not* raise -- we keep system exit 0. Otherwise, the orchestrator (eg slurm) could have killed
         # the whole job before the controller has the chance to receive and report the message to the gateway

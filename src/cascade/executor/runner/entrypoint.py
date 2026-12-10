@@ -13,13 +13,11 @@ import logging.config
 import os
 
 import zmq
-from packaging.version import Version
 
 import cascade.executor.serde as serde
 from cascade.deployment.logging import init_from_obj, process_log_paths
 from cascade.executor.comms import callback, worker_address
 from cascade.executor.msg import (
-    BackboneAddress,
     DatasetPublished,
     DatasetPurge,
     RunnerRestartRequest,
@@ -31,9 +29,9 @@ from cascade.executor.msg import (
 from cascade.executor.runner.memory import Memory
 from cascade.executor.runner.packages import PackagesEnv, PackageTracker, PkgInstallException
 from cascade.executor.runner.runner import run
-from cascade.executor.runner.setup import RunnerContext, WorkerSetup, load_runner_ctx_from_shm
-from cascade.low.core import DatasetId, TaskId, WorkerId, type_dec
-from cascade.low.exceptions import CascadeError, CascadeInfrastructureError, CascadeInternalError, CascadeUserError, ser
+from cascade.executor.runner.setup import WORKER_SETUP_ENVVAR, RunnerContext, WorkerSetup, load_runner_ctx_from_shm
+from cascade.low.core import DatasetId, TaskId, type_dec
+from cascade.low.exceptions import CascadeError, CascadeInternalError, CascadeUserError, ser
 from cascade.low.tracing import label
 from cascade.ygg.transport import ensure_clean_zmq_state, get_context
 
@@ -119,7 +117,7 @@ def execute_sequence(
         return True
     except PkgInstallException as e:
         if e.was_clean:
-            logger.error(f"pkg install failed on a clean env, crashing with user error")
+            logger.error("pkg install failed on a clean env, crashing with user error")
             callback(
                 runnerContext.callback,
                 TaskFailure(worker=taskSequence.worker, task=taskId, detail=ser(CascadeUserError(repr(e)))),
@@ -219,8 +217,6 @@ def entrypoint(workerSetup: WorkerSetup, runnerContext: RunnerContext) -> None:
 
 
 if __name__ == "__main__":
-    from cascade.executor.runner.setup import WORKER_SETUP_ENVVAR, WorkerSetup, load_runner_ctx_from_shm
-
     _setup_str = os.environ[WORKER_SETUP_ENVVAR]
     _worker_setup = WorkerSetup.from_str(_setup_str)
     _runner_ctx = load_runner_ctx_from_shm(_worker_setup.shm_key)

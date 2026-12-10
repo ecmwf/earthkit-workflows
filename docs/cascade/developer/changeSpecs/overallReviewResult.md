@@ -27,20 +27,6 @@ Line numbers refer to the reviewed commit and may drift.
 
 ---
 
-## 9. [P3] Import rules: in-body imports, aliases, unused imports
-
-**Guideline**: Common Code Guidelines -- imports at top level unless necessitated by runtime (with an explanatory comment); no aliasing unless name collision or standard shortcut.
-
-**Breach**:
-- `src/cascade/executor/runner/entrypoint.py:221`: in-body import under `if __name__ == "__main__":` without comment; `WorkerSetup` and `load_runner_ctx_from_shm` are already imported at the top (`entrypoint.py:34`), only `WORKER_SETUP_ENVVAR` is missing there.
-- `src/cascade/low/func.py:51,88`: in-body import of `cascade.low.exceptions` marked only `*exceptional in-body import*`. There is no import cycle (`low.exceptions` imports only `low.tracing`), so it is not necessitated by runtime; if the intent is keeping `func` dependency-free, the comment must say so.
-- Renaming aliases without a collision: `executor/executor.py:30-36,67` (`runner_setup`, `shm_api`, `shm_client`, `resend_grace_ms`, `comms_default_timeout_ms`, `shm_server`), `executor/bridge.py:17-18` (`resend_grace_ms`, `executor_heartbeat_grace_ms`), `executor/data_server.py:19` (`PythonExecutor`), `executor/runner/memory.py:19`, `executor/data_server.py:25`.
-- Unused imports (ruff F401) in `executor/comms.py`, `executor/executor.py` (incl. the whole `executor.config` import), `executor/runner/entrypoint.py`, `executor/runner/runner.py`, `executor/runner/setup.py`, `gateway/api.py`, `gateway/server.py`, `low/core.py`, `low/into.py`, `main.py`, `ygg/protocol.py`. Run `uvx ruff check src/cascade --select F401,F541,F841,E713`.
-
-**NOTE**: additionally enable `F` rules in `[tool.ruff] lint.select` (currently only `I`) so this is enforced automatically.
-
----
-
 ## 10. [P2] Exceptions outside the Cascade contract, and misclassification
 
 **Guideline**: Error Handling -- raise `CascadeInfrastructureError` / `CascadeInternalError` / `CascadeUserError` when context is available; never disrupt the general-purpose catches.

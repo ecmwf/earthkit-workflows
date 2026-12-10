@@ -8,9 +8,7 @@ from dataclasses import dataclass
 from typing import Any, Iterator
 
 import cascade.executor.serde as serde
-from cascade.executor.msg import DatasetPersistSuccess, DatasetTransmitPayload
 from cascade.low.core import DatasetId, HostId, TaskId
-from cascade.low.execution_context import VirtualCheckpointHost
 from cascade.shm.api import DeserFun
 
 logger = logging.getLogger(__name__)
@@ -45,7 +43,7 @@ class State:
         """If dataset not required anymore, add to purging_queue"""
         no_dependants = not self.purging_tracker.get(dataset, None)
         not_required_output = self.outputs.get(dataset, 1) is not None
-        not_required_persist = not dataset in self.to_persist
+        not_required_persist = dataset not in self.to_persist
         if all((no_dependants, not_required_output, not_required_persist)):
             logger.debug(f"adding {dataset=} to purging queue")
             if dataset in self.purging_tracker:

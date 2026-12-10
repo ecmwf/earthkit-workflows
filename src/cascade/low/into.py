@@ -9,9 +9,8 @@
 """Lowering of the earthkit.workflows.graph structures into cascade.low representation"""
 
 import logging
-from typing import Any, Callable, cast
 
-from cascade.low.core import DatasetId, DefaultTaskOutput, JobInstance, Task2TaskEdge, TaskDefinition, TaskId, TaskInstance
+from cascade.low.core import DatasetId, DefaultTaskOutput, JobInstance, Task2TaskEdge, TaskId, TaskInstance
 
 logger = logging.getLogger(__name__)
 

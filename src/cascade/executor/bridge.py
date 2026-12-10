@@ -12,10 +12,9 @@ import logging
 import time
 from typing import cast
 
-from cascade.executor.checkpoints import build_persist_command, build_retrieve_command, serialize_params
-from cascade.executor.comms import GraceWatcher, Listener, ReliableSender
-from cascade.executor.comms import default_message_resend_ms as resend_grace_ms
-from cascade.executor.executor import heartbeat_grace_ms as executor_heartbeat_grace_ms
+from cascade.executor.checkpoints import build_persist_command, build_retrieve_command
+from cascade.executor.comms import GraceWatcher, Listener, ReliableSender, default_message_resend_ms
+from cascade.executor.executor import heartbeat_grace_ms
 from cascade.executor.msg import (
     Ack,
     BackboneAddress,
@@ -24,7 +23,6 @@ from cascade.executor.msg import (
     DatasetPersistSuccess,
     DatasetPublished,
     DatasetPurge,
-    DatasetRetrieveCommand,
     DatasetRetrieveFailure,
     DatasetRetrieveSuccess,
     DatasetTransmitCommand,
@@ -71,7 +69,7 @@ class Bridge:
         self.mlistener = Listener(controller_url)
         self.heartbeat_checker: dict[HostId, GraceWatcher] = {}
         self.transmit_idx_counter = 0
-        self.sender = ReliableSender(self.mlistener.address, resend_grace_ms)
+        self.sender = ReliableSender(self.mlistener.address, default_message_resend_ms)
         self.environment = Environment(workers={}, host_url_base={})
         logger.debug("about to start receiving registrations")
         try:
@@ -102,7 +100,7 @@ class Bridge:
                     self.environment.workers[worker.worker_id] = Worker(cpu=worker.cpu, gpu=worker.gpu, memory_mb=worker.memory_mb)
                 self.environment.host_url_base[message.host] = message.url_base
                 registered += 1
-                self.heartbeat_checker[message.host] = GraceWatcher(2 * executor_heartbeat_grace_ms)
+                self.heartbeat_checker[message.host] = GraceWatcher(2 * heartbeat_grace_ms)
                 self.heartbeat_checker[message.host].step()
             if time.time_ns() > registration_grace:
                 # most likely means start failures or bad network -> InfrastructureError
@@ -120,7 +118,7 @@ class Bridge:
             shutdown_reason: None | Exception | Message = None
             while (not events) and (not shutdown_reason):
                 # timeout ms matches
-                for message in self.mlistener.recv_messages(timeout_ms=resend_grace_ms):
+                for message in self.mlistener.recv_messages(timeout_ms=default_message_resend_ms):
                     if hasattr(message, "host") and isinstance(message.host, str):
                         host = cast(HostId, message.host)
                         self.heartbeat_checker[host].step()
