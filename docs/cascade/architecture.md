@@ -79,19 +79,6 @@ For platform teams and integrators, the key boundaries are:
 
 This structure keeps scheduling logic, orchestration logic, and host execution mechanics separated, while allowing different deployment orchestrators and integration surfaces around a stable core runtime model.
 
-### Logging
-
-Logging is configured by one `LoggingConfig` (`deployment/logging`) that the gateway receives as a cli param and propagates to every job and all its processes.
-File logging is controlled by two path templates, each a path prefix to which `.logs.txt` (and for workers also `.stdout.txt`, `.stderr.txt`) is appended:
-
-- `gateway_path_template`: the gateway's own log; the only key is `{createdAt}` (gateway start, UTC `YYYYmmddTHHMMSSZ`).
-- `job_path_template`: every process of every job; keys are `{jobId}`, `{createdAt}` (enqueue time of the job at the gateway) and `{hostAndRole}` (`<host>.<role>`, or just `<role>` when no host applies, eg `controller`, `host_0.executor`, `host_0.worker_1`). `{hostAndRole}` is mandatory.
-
-If a template is `None`, the respective processes log to stdout.
-Templates are resolved by each process when it sets up logging, from the context accumulated during propagation (`jobId`, `createdAt`, `host`).
-A template referencing a key that is not set in the context is an error (`LoggingContextMissing`), eg `{jobId}` when running `cascade.main local` standalone.
-Parent directories are created by the process itself as needed, so eg a directory per job is possible: `/logs/job-{createdAt}-{jobId}/{hostAndRole}`.
-
 ## Core Features
 
 This section explains selected core features in Cascade that distinguish it from other workload executors.
