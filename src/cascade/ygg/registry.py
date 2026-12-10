@@ -7,7 +7,7 @@
 # nor does it submit to any jurisdiction.
 
 from cascade.ygg.func import YggInternalError
-from cascade.ygg.types import HostEndpoints, HostId, Lane
+from cascade.ygg.types import Address, HostEndpoints, HostId, Lane
 
 
 class HostRegistry:
@@ -20,7 +20,7 @@ class HostRegistry:
     def unregister(self, host: HostId) -> None:
         self._hosts.pop(host, None)
 
-    def resolve(self, host: HostId, lane: Lane) -> str:
+    def resolve(self, host: HostId, lane: Lane) -> Address:
         endpoints = self._hosts.get(host)
         if endpoints is None:
             raise YggInternalError(f"host not registered in ygg registry: {host}")

@@ -85,7 +85,7 @@ def run_locally(
     job = JobInstanceRich(**orjson.loads(job.model_dump_json().encode()))
     loggingConfig = init_from_cliparam(loggingConfigSer, "controller", host="controller")
     logger.debug(f"local run starting with {hosts=} and {workers=} on {portBase=}")
-    c = f"tcp://localhost:{portBase}"
+    c = BackboneAddress(f"tcp://localhost:{portBase}")
     # NOTE the reporter makes sure the gateway learns of failure even if we die before `run` starts
     reporter = Reporter(report_address)
     try:
@@ -160,7 +160,7 @@ def main_local(
 
 def main_dist(
     idx: int,
-    controller_url: str,
+    controller_url: BackboneAddress,
     instance: str,
     hosts: int = 3,
     workers_per_host: int = 10,

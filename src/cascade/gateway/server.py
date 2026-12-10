@@ -25,6 +25,7 @@ from cascade.gateway.router import JobRouter
 from cascade.gateway.spawning import EkwInstallSpec, prepare_install_spec
 from cascade.low.exceptions import CascadeInternalError
 from cascade.ygg.api import YggNode
+from cascade.ygg.types import Address
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +108,7 @@ def serve(
         ext_hostname = platform.get_bindabble_self()
         ygg = YggNode("tcp://0.0.0.0:*")
         actual_port = ygg.control_address.split(":")[-1]
-        ygg.control_address = f"tcp://{ext_hostname}:{actual_port}"
+        ygg.control_address = Address(f"tcp://{ext_hostname}:{actual_port}")
     elif report_transport == "ipc":
         bind = f"ipc:///tmp/gateway.{os.getpid()}.socket"
         ygg = YggNode(bind)

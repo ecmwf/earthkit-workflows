@@ -96,7 +96,7 @@ def _await_or_kill(proc: WorkerProcessHandle, grace_s: float) -> None:
 
 
 def address_of(port: int) -> BackboneAddress:
-    return f"tcp://{platform.get_bindabble_self()}:{port}"
+    return BackboneAddress(f"tcp://{platform.get_bindabble_self()}:{port}")
 
 
 @dataclass

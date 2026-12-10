@@ -8,6 +8,8 @@
 
 from dataclasses import dataclass
 
+from cascade.ygg.types import Address
+
 _MAGIC = b"YGG1"
 _TAG_SYN = b"S"
 _TAG_ACK = b"A"
@@ -16,7 +18,7 @@ _TAG_ACK = b"A"
 @dataclass(frozen=True, eq=True, slots=True)
 class Syn:
     idx: int
-    ack_address: str
+    ack_address: Address
 
 
 @dataclass(frozen=True, eq=True, slots=True)
@@ -57,7 +59,7 @@ def parse_envelope(frame: bytes) -> Syn | Ack | None:
             ack_raw = body[12:]
             if len(ack_raw) != length:
                 return None
-            return Syn(idx=idx, ack_address=ack_raw.decode("utf-8"))
+            return Syn(idx=idx, ack_address=Address(ack_raw.decode("utf-8")))
         return None
     except Exception:
         return None

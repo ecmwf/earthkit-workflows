@@ -15,7 +15,7 @@ from cascade.ygg.protocol import Ack, Syn, parse_envelope, serialize_ack, serial
 from cascade.ygg.registry import HostRegistry
 from cascade.ygg.reliability import DedupCache, InflightMessage, RetryPlanner
 from cascade.ygg.transport import MultiLaneListener, OutboundTransport
-from cascade.ygg.types import Delivery, HostEndpoints, HostId, IncomingMessage, Lane, YggConfig
+from cascade.ygg.types import Address, Delivery, HostEndpoints, HostId, IncomingMessage, Lane, YggConfig
 
 logger = logging.getLogger(__name__)
 
@@ -36,17 +36,17 @@ class YggNode:
         self.control_address = self._listener.address_for("control")
         self.bulk_address = self._listener.address_for("bulk") if bulk_bind_address is not None else None
 
-    def register_host(self, host_id: str, endpoints: HostEndpoints) -> None:
-        self._registry.register(HostId(host_id), endpoints)
+    def register_host(self, host_id: HostId, endpoints: HostEndpoints) -> None:
+        self._registry.register(host_id, endpoints)
 
-    def unregister_host(self, host_id: str) -> None:
-        endpoints = self._registry.resolve_endpoints(HostId(host_id))
-        self._registry.unregister(HostId(host_id))
+    def unregister_host(self, host_id: HostId) -> None:
+        endpoints = self._registry.resolve_endpoints(host_id)
+        self._registry.unregister(host_id)
         for address in [endpoints.control, endpoints.bulk]:
             if address is not None:
                 self._dedup.purge_from(address)
 
-    def forget_sender(self, address: str) -> None:
+    def forget_sender(self, address: Address) -> None:
         """Explicitly purge dedup cache entries from a sender address.
 
         Use this when a particular sender finishes sending and you want to
@@ -58,12 +58,12 @@ class YggNode:
 
     def send_message_to_host(
         self,
-        host_id: str,
+        host_id: HostId,
         payload: bytes,
         lane: Lane = "control",
         delivery: Delivery | None = None,
     ) -> int | None:
-        host = HostId(host_id)
+        host = host_id
         address = self._registry.resolve(host, lane)
         resolved_delivery = self._resolve_delivery(lane=lane, delivery=delivery)
         if resolved_delivery == "best_effort":
@@ -87,7 +87,7 @@ class YggNode:
         self,
         payload: bytes,
         lane: Lane = "control",
-        hosts: Iterable[str] | None = None,
+        hosts: Iterable[HostId] | None = None,
         delivery: Delivery | None = None,
     ) -> list[int | None]:
         target_hosts = hosts if hosts is not None else self._registry.hosts()
@@ -95,7 +95,7 @@ class YggNode:
         for host in target_hosts:
             sent.append(
                 self.send_message_to_host(
-                    host_id=str(host),
+                    host_id=host,
                     payload=payload,
                     lane=lane,
                     delivery=delivery,

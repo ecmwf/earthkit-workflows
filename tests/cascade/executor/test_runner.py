@@ -17,9 +17,10 @@ import cascade.executor.serde as serde
 import cascade.shm.api as shm_api
 import cascade.shm.client as shm_cli
 from cascade.deployment.logging import DefaultLoggingConfig
-from cascade.executor.msg import DatasetPublished, TaskSequence
+from cascade.executor.msg import BackboneAddress, DatasetPublished, TaskSequence
 from cascade.executor.runner.packages import PackagesEnv
 from cascade.executor.runner.setup import RunnerContext
+from cascade.executor.serde import DefaultSerde
 from cascade.low.core import (
     DatasetId,
     HostId,
@@ -31,13 +32,14 @@ from cascade.low.core import (
     WorkerId,
 )
 from cascade.low.views import param_source
+from cascade.shm.api import ShmId
 
 
 def test_runner(monkeypatch):
     worker = WorkerId(HostId("h0"), "w0")
 
     # monkeypatching
-    test_address = "zmq:test"
+    test_address = BackboneAddress("zmq:test")
     msgs = []
 
     def verify_msg(address, msg):
@@ -49,7 +51,7 @@ def test_runner(monkeypatch):
 
     opened_buffers = set()
     purging_tracker = set()
-    key2shmid = lambda key: f"test_{key}"
+    key2shmid = lambda key: ShmId(f"test_{key}")
 
     def _send_command(comm: shm_api.Comm, resp_class: Any, timeout_sec: float = 60.0) -> Any:
         if isinstance(comm, shm_api.AllocateRequest):
@@ -71,7 +73,7 @@ def test_runner(monkeypatch):
         l=1024,
         create=False,
         close_callback=lambda: None,
-        deser_fun="cloudpickle.loads",
+        deser_fun=DefaultSerde,
     )
 
     # monkeypatch.setattr(shm_cli, "get", get)

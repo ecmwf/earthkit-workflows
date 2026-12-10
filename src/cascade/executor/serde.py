@@ -15,6 +15,7 @@ import cloudpickle
 
 from cascade.executor.msg import Message
 from cascade.low.func import resolve_callable
+from cascade.shm.api import DeserFun
 
 # NOTE for start, we simply pickle the msg classes -- this makes it possible
 # to serialize eg `set`s (unlike `msgpack` or json-based serializers) while
@@ -43,20 +44,20 @@ class SerdeRegistry:
     # operate with Type instead of deser_fun. But I'm a bit worried about Type being
     # reliable -- we may instead be forced to extracting the serde pair from Instance
     # rather than from Class
-    serde: dict[Type, tuple[Callable, str]] = {}
+    serde: dict[Type, tuple[Callable, DeserFun]] = {}
 
     @classmethod
     def register(cls, t: Type, ser: str, des: str) -> None:
         cls.serde[t] = (
             resolve_callable(ser),
-            des,
+            DeserFun(des),
         )
 
 
-DefaultSerde = "cloudpickle.loads"
+DefaultSerde = DeserFun("cloudpickle.loads")
 
 
-def ser_output(v: Any, annotation: str) -> tuple[bytes, str]:
+def ser_output(v: Any, annotation: str) -> tuple[bytes, DeserFun]:
     """Utilizes `custom_ser` attr if present, otherwise defaults to cloudpickle as the most
     robust general purpose serde
     """
@@ -67,7 +68,7 @@ def ser_output(v: Any, annotation: str) -> tuple[bytes, str]:
     return value, deser_fun
 
 
-def des_output(v: bytes, annotation: str, deser_fun: str) -> Any:
+def des_output(v: bytes, annotation: str, deser_fun: DeserFun) -> Any:
     if deser_fun == DefaultSerde:
         return cloudpickle.loads(v)
     else:

@@ -16,6 +16,7 @@ import cascade.shm.client as client
 import cascade.shm.server as server
 from cascade.executor.config import logging_config
 from cascade.executor.platform import get_mp_ctx
+from cascade.shm.api import DeserFun, ShmKey
 
 # NOTE we are doing get_mp_ctx, which leads to fork on linux. While that is safe
 # in our cascade code as we take care about the parent state at the forking time,
@@ -40,7 +41,7 @@ def test_shm_simple(shm_addr):
     try:
         client.ensure()
 
-        buf = client.allocate("my_data", 7, "some_deser_fun")
+        buf = client.allocate(ShmKey("my_data"), 7, DeserFun("some_deser_fun"))
         buf.view()[:] = b"a" * 7
         buf.close()
 
@@ -48,9 +49,9 @@ def test_shm_simple(shm_addr):
             buf.view()
 
         with pytest.raises(ValueError, match=re.escape("KeyError('missing_data')")):
-            client.get("missing_data")
+            client.get(ShmKey("missing_data"))
 
-        buf = client.get("my_data")
+        buf = client.get(ShmKey("my_data"))
         assert buf.view() == b"a" * 7
         assert buf.deser_fun == "some_deser_fun"
         with pytest.raises(TypeError, match="cannot modify read-only memory"):
@@ -81,24 +82,24 @@ def test_shm_disk(shm_addr):
     try:
         client.ensure()
 
-        buf = client.allocate("m1", 3, "some_deser_fun")
+        buf = client.allocate(ShmKey("m1"), 3, DeserFun("some_deser_fun"))
         buf.view()[:] = b"a" * 3
         buf.close()
 
         assert client.get_free_space() == 1
 
         with pytest.raises(ValueError, match="capacity exceeded"):
-            client.allocate("m2", 5, "some_deser_fun")
+            client.allocate(ShmKey("m2"), 5, DeserFun("some_deser_fun"))
 
         # free space = 1 => allocate 2 first causes persist of m1
         # thus free space will be first 4, then after allocate 2
-        buf = client.allocate("m2", 2, "some_deser_fun")
+        buf = client.allocate(ShmKey("m2"), 2, DeserFun("some_deser_fun"))
         buf.view()[:] = b"a" * 2
         buf.close()
 
         assert client.get_free_space() == 2
 
-        buf = client.get("m1")
+        buf = client.get(ShmKey("m1"))
         assert buf.view() == b"a" * 3
         # m1 was brought back up -> m2 persisted to disk, free space goes 2 -> 4 -> 1
         assert client.get_free_space() == 1

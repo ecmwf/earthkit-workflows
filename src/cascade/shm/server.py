@@ -14,6 +14,7 @@ from typing import Any, cast
 
 import cascade.shm.api as api
 import cascade.shm.dataset as dataset
+from cascade.shm.api import NO_SHMID
 from cascade.shm.func import ShmInternalError
 
 logger = logging.getLogger(__name__)
@@ -62,7 +63,7 @@ class LocalServer:
                 if isinstance(payload, api.AllocateRequest):
                     shmid, error = self.manager.add(payload.key, payload.l, payload.deser_fun)
                     if error:
-                        response = api.AllocateResponse(shmid="", error=error)
+                        response = api.AllocateResponse(shmid=NO_SHMID, error=error)
                     else:
                         response = api.AllocateResponse(shmid=shmid, error="")
                 elif isinstance(payload, api.CloseCallback):
@@ -71,7 +72,7 @@ class LocalServer:
                 elif isinstance(payload, api.GetRequest):
                     shmid, l, rdid, deser_fun, error = self.manager.get(payload.key)
                     if error:
-                        response = api.GetResponse(shmid="", l=0, rdid=rdid, deser_fun=deser_fun, error=error)
+                        response = api.GetResponse(shmid=NO_SHMID, l=0, rdid=rdid, deser_fun=deser_fun, error=error)
                     else:
                         response = api.GetResponse(shmid=shmid, l=l, rdid=rdid, deser_fun=deser_fun, error="")
                 elif isinstance(payload, api.ShutdownCommand):

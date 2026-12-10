@@ -27,21 +27,6 @@ Line numbers refer to the reviewed commit and may drift.
 
 ---
 
-## 7. [P2] Missing `NewType` for semantically restricted primitives
-
-**Guideline**: Common Code Guidelines -- use `typing.NewType` for primitives in restricted contexts.
-
-**Breach**:
-- `src/cascade/executor/msg.py:53`: `BackboneAddress = str` is a plain alias, not a `NewType`, so any `str` is accepted wherever an address is expected.
-- `src/cascade/ygg/api.py:39,42,59,86`: `register_host`, `unregister_host`, `send_message_to_host`, `broadcast` take `host_id: str` although `ygg.types.HostId` exists; addresses are `str` throughout `ygg` (`HostEndpoints`, `IncomingMessage.source_address`, `Syn.ack_address`).
-- `src/cascade/shm`: dataset `key`, `shmid`, `rdid` are all `str` (`shm/api.py`, `shm/client.py`, `shm/dataset.py`); `executor/runner/memory.py:31` `ds2shmid` returns `str`.
-- `deser_fun: str` (fully qualified name of a deserializer) in `executor/msg.py:127`, `shm/api.py`, `executor/serde.py:70`; `annotation: str` in `executor/serde.py`.
-- `bridge.py` composes host ids by string concatenation `HostId("data." + host)` (`bridge.py:90,130,169,174,179,183,194,210`), bypassing any typing of the data-lane identity.
-
-**Hints**: replace the BackboneAddress with `BackboneAddress = NewType(...)`, introduce `ygg.types.Address`, `shm.api.ShmKey`/`ShmId`/`ReaderId`, `executor.serde.DeserFun`. For the `data.` prefix, use a helper `data_host(host: HostId) -> HostId`. Put a comment there `# TODO register both lanes per host in ygg once migrated` (but do not handle the migration yourself).
-
----
-
 ## 8. [P2] Missing or dishonest type annotations
 
 **Guideline**: Common Code Guidelines -- always use type annotations, present and honest; `typing.cast` where logic erases type info; `ty:ignore` for checker limitations; no string annotations unless necessary.

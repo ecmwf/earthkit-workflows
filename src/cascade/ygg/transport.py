@@ -13,7 +13,7 @@ from typing import Any
 import zmq
 
 from cascade.ygg.func import YggInternalError
-from cascade.ygg.types import Lane
+from cascade.ygg.types import Address, Lane
 
 logger = logging.getLogger(__name__)
 
@@ -73,9 +73,9 @@ def get_callback_socket(address: str, linger_ms: int) -> zmq.Socket:
 class OutboundTransport:
     def __init__(self, linger_ms: int) -> None:
         self._linger_ms = linger_ms
-        self._sockets: dict[str, zmq.Socket] = {}
+        self._sockets: dict[Address, zmq.Socket] = {}
 
-    def _socket_for(self, address: str) -> zmq.Socket:
+    def _socket_for(self, address: Address) -> zmq.Socket:
         socket = self._sockets.get(address)
         if socket is not None:
             return socket
@@ -88,10 +88,10 @@ class OutboundTransport:
     def describe_state(self) -> dict[str, Any]:
         return {address: _describe_socket(socket) for address, socket in self._sockets.items()}
 
-    def send_multipart(self, address: str, frames: tuple[bytes, ...], copy: bool = True) -> None:
+    def send_multipart(self, address: Address, frames: tuple[bytes, ...], copy: bool = True) -> None:
         self._socket_for(address).send_multipart(frames, copy=copy)
 
-    def send_single(self, address: str, frame: bytes) -> None:
+    def send_single(self, address: Address, frame: bytes) -> None:
         self._socket_for(address).send(frame)
 
     def close(self) -> None:
@@ -105,7 +105,7 @@ class MultiLaneListener:
         self._poller = zmq.Poller()
         self._socket_by_lane: dict[Lane, zmq.Socket] = {}
         self._lane_by_socket_id: dict[int, Lane] = {}
-        self._addresses: dict[Lane, str] = {}
+        self._addresses: dict[Lane, Address] = {}
 
         for lane, bind_address in bind_addresses.items():
             socket = get_context().socket(zmq.PULL)
@@ -119,15 +119,15 @@ class MultiLaneListener:
     def describe_state(self) -> dict[str, Any]:
         return {lane: _describe_socket(socket) for lane, socket in self._socket_by_lane.items()}
 
-    def _bind(self, socket: zmq.Socket, bind_address: str) -> str:
+    def _bind(self, socket: zmq.Socket, bind_address: str) -> Address:
         if bind_address.endswith(":*"):
             base = bind_address[: -len(":*")]
             port = socket.bind_to_random_port(base)
-            return f"{base}:{port}"
+            return Address(f"{base}:{port}")
         socket.bind(bind_address)
-        return bind_address
+        return Address(bind_address)
 
-    def address_for(self, lane: Lane) -> str:
+    def address_for(self, lane: Lane) -> Address:
         address = self._addresses.get(lane)
         if address is None:
             raise YggInternalError(f"ygg listener does not expose lane {lane}")

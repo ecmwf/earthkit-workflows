@@ -29,6 +29,7 @@ from cascade.executor.msg import BackboneAddress, DatasetPublished
 from cascade.executor.runner.memory import Memory, ds2shmid
 from cascade.executor.runner.packages import PackagesEnv
 from cascade.executor.runner.runner import ExecutionContext, run
+from cascade.executor.serde import DefaultSerde
 from cascade.low.builders import TaskBuilder
 from cascade.low.core import DatasetId, HostId, TaskId, WorkerId
 from cascade.shm.server import entrypoint as shm_server
@@ -100,7 +101,7 @@ def callable2ctx(callableInstance: CallableInstance, callback: BackboneAddress) 
     for key, ds_key, value in params:
         raw = cloudpickle.dumps(value)
         L = len(raw)
-        buf = shm_client.allocate(ds2shmid(ds_key), L, "cloudpickle.loads")
+        buf = shm_client.allocate(ds2shmid(ds_key), L, DefaultSerde)
         buf.view()[:L] = raw
         buf.close()
         param_source[key] = (ds_key, "Any")
@@ -115,7 +116,7 @@ def callable2ctx(callableInstance: CallableInstance, callback: BackboneAddress) 
 
 def run_test(callableInstance: CallableInstance, testId: str, max_runtime_sec: int) -> Any:
     with setup_shm(testId):
-        addr = f"ipc:///tmp/tc{testId}"
+        addr = BackboneAddress(f"ipc:///tmp/tc{testId}")
         listener = ZmqListener(addr)
         ec_ctx = callable2ctx(callableInstance, addr)
         mp_ctx = platform.get_mp_ctx("executor-shm")

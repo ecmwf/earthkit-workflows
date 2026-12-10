@@ -18,6 +18,7 @@ from cascade.executor.comms import default_message_resend_ms as resend_grace_ms
 from cascade.executor.executor import heartbeat_grace_ms as executor_heartbeat_grace_ms
 from cascade.executor.msg import (
     Ack,
+    BackboneAddress,
     DatasetPersistCommand,
     DatasetPersistFailure,
     DatasetPersistSuccess,
@@ -45,6 +46,15 @@ from cascade.low.func import assert_never
 
 logger = logging.getLogger(__name__)
 
+DATA_HOST_PREFIX = "data."
+
+
+def data_host(host: HostId) -> HostId:
+    """Identifier under which the data lane of the given host is registered in the sender."""
+    # TODO register both lanes per host in ygg once migrated
+    return HostId(DATA_HOST_PREFIX + host)
+
+
 # grace for executors to confirm shutdown
 shutdown_grace_s = 3 * 60
 
@@ -56,7 +66,7 @@ Unsupported = TaskSequence | DatasetPurge | DatasetTransmitCommand | DatasetPers
 
 
 class Bridge:
-    def __init__(self, controller_url: str, expected_executors: int, checkpoint_spec: CheckpointSpec | None = None) -> None:
+    def __init__(self, controller_url: BackboneAddress, expected_executors: int, checkpoint_spec: CheckpointSpec | None = None) -> None:
         self.checkpoint_spec = checkpoint_spec
         self.mlistener = Listener(controller_url)
         self.heartbeat_checker: dict[HostId, GraceWatcher] = {}
@@ -83,11 +93,11 @@ class Bridge:
                 elif not isinstance(message, ExecutorRegistration):
                     # we make sure that even with bad netw we dont send anything else except succ/fail -> InternalError
                     raise CascadeInternalError(f"expected ExecutorRegistration during init, got {type(message)}")
-                if message.host in self.sender.hosts or "data." + message.host in self.sender.hosts:
+                if message.host in self.sender.hosts or data_host(message.host) in self.sender.hosts:
                     logger.warning(f"double registration of {message.host}, suggesting network congestion")
                     continue
                 self.sender.add_host(message.host, message.maddress)
-                self.sender.add_host(HostId("data." + message.host), message.daddress)
+                self.sender.add_host(data_host(message.host), message.daddress)
                 for worker in message.workers:
                     self.environment.workers[worker.worker_id] = Worker(cpu=worker.cpu, gpu=worker.gpu, memory_mb=worker.memory_mb)
                 self.environment.host_url_base[message.host] = message.url_base
@@ -127,7 +137,7 @@ class Bridge:
                         logger.critical(f"received failure {message=}, proceeding with a shutdown")
                         if isinstance(message, ExecutorExit | ExecutorFailure) and message.host in self.sender.hosts:
                             self.sender.hosts.pop(message.host)
-                            self.sender.hosts.pop(HostId("data." + message.host))
+                            self.sender.hosts.pop(data_host(message.host))
                         shutdown_reason = message
                     elif isinstance(message, Unsupported):
                         logger.critical(f"received unexpected {message=}, proceeding with a shutdown")
@@ -166,21 +176,21 @@ class Bridge:
     def transmit(self, ds: DatasetId, source: HostId, target: HostId) -> None:
         if source == VirtualCheckpointHost:
             command = build_retrieve_command(self.checkpoint_spec, ds, target)
-            self.sender.send(HostId("data." + target), command)
+            self.sender.send(data_host(target), command)
         else:
             m = DatasetTransmitCommand(
                 source=source,
                 target=target,
-                daddress=self.sender.hosts[HostId("data." + target)][1],
+                daddress=self.sender.hosts[data_host(target)][1],
                 ds=ds,
                 idx=self.transmit_idx_counter,
             )
             self.transmit_idx_counter += 1
-            self.sender.send(HostId("data." + source), m)
+            self.sender.send(data_host(source), m)
 
     def persist(self, ds: DatasetId, source: HostId) -> None:
         command = build_persist_command(self.checkpoint_spec, ds, source)
-        self.sender.send(HostId("data." + source), command)
+        self.sender.send(data_host(source), command)
 
     def fetch(self, ds: DatasetId, source: HostId) -> None:
         m = DatasetTransmitCommand(
@@ -191,14 +201,14 @@ class Bridge:
             idx=self.transmit_idx_counter,
         )
         self.transmit_idx_counter += 1
-        self.sender.send(HostId("data." + source), m)
+        self.sender.send(data_host(source), m)
 
     def shutdown(self, grace_s: float = shutdown_grace_s) -> None:
         """Sends shutdown to all registered executors, awaits their confirmation for up to `grace_s`.
         Idempotent -- once executors confirmed, or grace elapsed, subsequent calls are no-op"""
         m = ExecutorShutdown()
         for host in self.sender.hosts.keys():
-            if not host.startswith("data."):
+            if not host.startswith(DATA_HOST_PREFIX):
                 self._send(host, m)
         shutdown_grace = time.time_ns() + int(grace_s * 1_000_000_000)
         while self.sender.hosts and time.time_ns() < shutdown_grace:
@@ -207,7 +217,7 @@ class Bridge:
                 if isinstance(message, ExecutorExit | ExecutorFailure):
                     if message.host in self.sender.hosts:
                         self.sender.hosts.pop(message.host)
-                        self.sender.hosts.pop(HostId("data." + message.host))
+                        self.sender.hosts.pop(data_host(message.host))
                 else:
                     logger.warning(f"ignoring {type(message)}")
         if self.sender.hosts:

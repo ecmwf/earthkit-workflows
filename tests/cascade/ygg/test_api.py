@@ -5,7 +5,7 @@ import pytest
 from cascade.ygg.api import YggNode
 from cascade.ygg.func import YggInternalError
 from cascade.ygg.transport import ensure_clean_zmq_state
-from cascade.ygg.types import HostEndpoints, RetryPolicy, YggConfig
+from cascade.ygg.types import HostEndpoints, HostId, RetryPolicy, YggConfig
 
 
 def test_control_send_receive_ack() -> None:
@@ -18,10 +18,10 @@ def test_control_send_receive_ack() -> None:
         YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config) as sender,
         YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config) as receiver,
     ):
-        sender.register_host("receiver", HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
-        receiver.register_host("sender", HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
+        sender.register_host(HostId("receiver"), HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
+        receiver.register_host(HostId("sender"), HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
 
-        idx = sender.send_message_to_host("receiver", b"hello-control", lane="control")
+        idx = sender.send_message_to_host(HostId("receiver"), b"hello-control", lane="control")
         incoming = receiver.poll_messages(timeout_ms=250)
         assert len(incoming) == 1
         assert incoming[0].payload == b"hello-control"
@@ -45,10 +45,10 @@ def test_bulk_send_receive() -> None:
         YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config) as sender,
         YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config) as receiver,
     ):
-        sender.register_host("receiver", HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
-        receiver.register_host("sender", HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
+        sender.register_host(HostId("receiver"), HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
+        receiver.register_host(HostId("sender"), HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
 
-        idx = sender.send_message_to_host("receiver", payload, lane="bulk")
+        idx = sender.send_message_to_host(HostId("receiver"), payload, lane="bulk")
         incoming = receiver.poll_messages(timeout_ms=250)
         assert len(incoming) == 1
         assert incoming[0].payload == payload
@@ -71,10 +71,10 @@ def test_control_best_effort_no_syn_ack() -> None:
         YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config) as sender,
         YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config) as receiver,
     ):
-        sender.register_host("receiver", HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
-        receiver.register_host("sender", HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
+        sender.register_host(HostId("receiver"), HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
+        receiver.register_host(HostId("sender"), HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
 
-        idx = sender.send_message_to_host("receiver", b"hello-best-effort", lane="control", delivery="best_effort")
+        idx = sender.send_message_to_host(HostId("receiver"), b"hello-best-effort", lane="control", delivery="best_effort")
         assert idx is None
         incoming = receiver.poll_messages(timeout_ms=250)
         assert len(incoming) == 1
@@ -98,10 +98,10 @@ def test_control_default_delivery_from_config_best_effort() -> None:
         YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config) as sender,
         YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config) as receiver,
     ):
-        sender.register_host("receiver", HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
-        receiver.register_host("sender", HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
+        sender.register_host(HostId("receiver"), HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
+        receiver.register_host(HostId("sender"), HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
 
-        idx = sender.send_message_to_host("receiver", b"hello-default-best-effort", lane="control")
+        idx = sender.send_message_to_host(HostId("receiver"), b"hello-default-best-effort", lane="control")
         assert idx is None
         incoming = receiver.poll_messages(timeout_ms=250)
         assert len(incoming) == 1
@@ -122,10 +122,10 @@ def test_deduplicates_retries_for_same_syn() -> None:
         YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config) as sender,
         YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config) as receiver,
     ):
-        sender.register_host("receiver", HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
-        receiver.register_host("sender", HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
+        sender.register_host(HostId("receiver"), HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
+        receiver.register_host(HostId("sender"), HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
 
-        sender.send_message_to_host("receiver", b"hello-retry", lane="control")
+        sender.send_message_to_host(HostId("receiver"), b"hello-retry", lane="control")
         for _ in range(3):
             time.sleep(0.010)
             sender.retry_outstanding()
@@ -173,23 +173,22 @@ def test_unregister_host_purges_dedup_for_both_lanes() -> None:
         YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config) as receiver,
     ):
         sender.register_host(
-            "receiver",
+            HostId("receiver"),
             HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address),
         )
         receiver.register_host(
-            "sender",
+            HostId("sender"),
             HostEndpoints(control=sender.control_address, bulk=sender.bulk_address),
         )
 
         # Verify sender is registered
-        from cascade.ygg.types import HostId
 
         sender_endpoints = receiver._registry.resolve_endpoints(HostId("sender"))
         assert sender_endpoints.control == sender.control_address
         assert sender_endpoints.bulk == sender.bulk_address
 
         # Unregister sender (which should purge dedup for both control and bulk)
-        receiver.unregister_host("sender")
+        receiver.unregister_host(HostId("sender"))
 
         # Verify sender is no longer in registry
         with pytest.raises(YggInternalError):
@@ -205,10 +204,10 @@ def test_close_waits_for_pending_ack() -> None:
     sender = YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config)
     receiver = YggNode("tcp://127.0.0.1:*", "tcp://127.0.0.1:*", config=config)
     try:
-        sender.register_host("receiver", HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
-        receiver.register_host("sender", HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
+        sender.register_host(HostId("receiver"), HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
+        receiver.register_host(HostId("sender"), HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
 
-        idx = sender.send_message_to_host("receiver", b"close-waits", lane="control")
+        idx = sender.send_message_to_host(HostId("receiver"), b"close-waits", lane="control")
         incoming = receiver.poll_messages(timeout_ms=250)
         assert len(incoming) == 1
         assert incoming[0].message_id == idx
@@ -234,10 +233,10 @@ def test_close_logs_remaining_inflight_on_timeout(monkeypatch: pytest.MonkeyPatc
 
     monkeypatch.setattr("cascade.ygg.api.logger.warning", capture_warning)
     try:
-        sender.register_host("receiver", HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
-        receiver.register_host("sender", HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
+        sender.register_host(HostId("receiver"), HostEndpoints(control=receiver.control_address, bulk=receiver.bulk_address))
+        receiver.register_host(HostId("sender"), HostEndpoints(control=sender.control_address, bulk=sender.bulk_address))
 
-        sender.send_message_to_host("receiver", b"close-timeout", lane="control")
+        sender.send_message_to_host(HostId("receiver"), b"close-timeout", lane="control")
         sender.close(timeout_ms=1)
 
         assert warnings == [("ygg close timed out with %d inflight messages", 1)]
