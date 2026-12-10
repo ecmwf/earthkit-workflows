@@ -32,7 +32,7 @@ NEW_WORKER_METHOD_BY_PLATFORM: dict[str, NewWorkerMethod] = {
 }
 
 
-def get_bindabble_self():
+def get_bindabble_self() -> str:
     """Returns a hostname such that zmq can bind to it"""
 
     if sys.platform == "darwin":

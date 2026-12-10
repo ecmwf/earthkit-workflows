@@ -44,7 +44,7 @@ class LocalServer:
     def respond(self, comm: api.Comm, address: str | socket.socket) -> None:
         m = api.ser(comm)
         if self.sock.type == socket.SOCK_DGRAM:
-            self.sock.sendto(m, address)
+            self.sock.sendto(m, cast(str, address))
         elif self.sock.type == socket.SOCK_STREAM:
             logger.debug(f"will send to {address} message {m}")
             cast(socket.socket, address).send(m)
@@ -55,7 +55,7 @@ class LocalServer:
         self.manager.atexit()
         self.sock.close()
 
-    def start(self):
+    def start(self) -> None:
         while True:
             payload, client = self.receive()
             logger.debug(f"gotten {payload=}")
@@ -115,8 +115,8 @@ class LocalServer:
 
 
 def entrypoint(
-    capacity: int | None = None, logging_config: dict | None = None, shm_pref: str = "shm", socket_addr: int | str | None = None
-):
+    capacity: int | None = None, logging_config: dict[str, Any] | None = None, shm_pref: str = "shm", socket_addr: int | str | None = None
+) -> None:
     if logging_config:
         logging.config.dictConfig(logging_config)
     if socket_addr is not None:

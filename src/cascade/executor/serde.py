@@ -68,7 +68,7 @@ def ser_output(v: Any, annotation: str) -> tuple[bytes, DeserFun]:
     return value, deser_fun
 
 
-def des_output(v: bytes, annotation: str, deser_fun: DeserFun) -> Any:
+def des_output(v: bytes | memoryview, annotation: str, deser_fun: DeserFun) -> Any:
     if deser_fun == DefaultSerde:
         return cloudpickle.loads(v)
     else:

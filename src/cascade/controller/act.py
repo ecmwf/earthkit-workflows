@@ -69,7 +69,7 @@ def act(bridge: Bridge, assignment: Assignment, reporter: Reporter) -> None:
     bridge.task_sequence(task_sequence)
 
 
-def flush_queues(bridge: Bridge, state: State, context: JobExecutionContext):
+def flush_queues(bridge: Bridge, state: State, context: JobExecutionContext) -> State:
     """Flushes elements in purging and fetching queues in State. Marks the respective
     changes in Context, sends commands via Bridge. Mutates State, JobExecutionContext,
     and via bridge the Executors.

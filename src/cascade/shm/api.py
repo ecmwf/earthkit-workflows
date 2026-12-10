@@ -298,7 +298,7 @@ def get_socket_addr() -> tuple[socket.socket, int | str]:
     return sock, addr
 
 
-def get_client_socket():
+def get_client_socket() -> socket.socket:
     sock, addr = get_socket_addr()
     if isinstance(addr, int):
         sock.connect(("localhost", addr))
@@ -307,7 +307,7 @@ def get_client_socket():
     return sock
 
 
-def get_server_socket():
+def get_server_socket() -> socket.socket:
     sock, addr = get_socket_addr()
     if isinstance(addr, int):
         sock.bind(("0.0.0.0", addr))

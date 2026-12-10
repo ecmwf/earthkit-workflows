@@ -75,7 +75,7 @@ def get_context() -> zmq.Context:
     return cascade.ygg.transport.get_context()
 
 
-def callback(address: BackboneAddress, msg: Message):
+def callback(address: BackboneAddress, msg: Message) -> None:
     # NOTE should be used for local comms only, as does not prepend with Syn message
     # TODO enforce that -- but needs a refactor for executor to open more sockets & poll correctly
     #

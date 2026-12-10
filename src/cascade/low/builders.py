@@ -84,7 +84,7 @@ class TaskBuilder(TaskInstance):
         )
         return cls(definition=definition, static_input_kw={}, static_input_ps={})
 
-    def with_values(self, *args, **kwargs) -> Self:
+    def with_values(self, *args: Any, **kwargs: Any) -> Self:
         new_kwargs = {**self.static_input_kw, **kwargs}
         ps_args = {str(k): v for k, v in dict(enumerate(args)).items()}
         new_args = {**self.static_input_ps, **ps_args}

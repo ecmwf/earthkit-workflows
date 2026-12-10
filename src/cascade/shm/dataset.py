@@ -217,7 +217,7 @@ class Manager:
             raise ShmInfrastructureError("insufficient space")
         self.free_space -= ds.size
 
-        def callback(ok: bool):
+        def callback(ok: bool) -> None:
             if ok:
                 logger.debug(f"dataset {key} now considered in-memory")
                 ds.status = DatasetStatus.in_memory

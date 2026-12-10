@@ -57,7 +57,7 @@ class AllocatedBuffer:
         self.close_callback = close_callback
         self.deser_fun = deser_fun
         if is_unregister:
-            multiprocessing.resource_tracker.unregister(self.shm._name, "shared_memory")  # type: ignore # _name
+            multiprocessing.resource_tracker.unregister(self.shm._name, "shared_memory")  # ty: ignore[missing-attribute] # _name
 
     def view(self) -> memoryview:
         if not self.shm:
@@ -80,7 +80,7 @@ class AllocatedBuffer:
     def __del__(self) -> None:
         if hasattr(self, "shm") and self.shm is not None:
             try:
-                logger.error(f"missed close() call on {self.shm._name}")  # type: ignore # _name
+                logger.error(f"missed close() call on {self.shm._name}")  # ty: ignore[missing-attribute] # _name
             except Exception as e:
                 logger.exception(f"failed to log due to {repr(e)}")
 

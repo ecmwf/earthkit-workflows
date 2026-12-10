@@ -36,7 +36,7 @@ logging_config = {
 }
 
 
-def logging_config_filehandler(filename) -> dict:
+def logging_config_filehandler(filename: str) -> dict:
     return {
         **logging_config,
         **{

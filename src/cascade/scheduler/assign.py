@@ -338,7 +338,7 @@ def update_worker2task_distance(
     worker: WorkerId,
     schedule: Schedule,
     context: JobExecutionContext,
-):
+) -> None:
     """For a given task and worker, consider all tasks at the worker and see if any attains a better distance to said
     task. If additionally the task is _already_ computable and the global minimum attained by `component.computable`
     is improved, set that too.
@@ -368,7 +368,7 @@ def update_worker2task_distance(
                 computable[task] = val
 
 
-def set_worker2task_overhead(schedule: Schedule, context: JobExecutionContext, worker: WorkerId, task: TaskId):
+def set_worker2task_overhead(schedule: Schedule, context: JobExecutionContext, worker: WorkerId, task: TaskId) -> None:
     # NOTE beware this is used in migrate host2component as well as twice in notify. We may
     # want to later distinguish between `calc_new` (for migrate and new computable) vs
     # `calc_update` (basicaly when host2host transmit finishes)
@@ -395,7 +395,7 @@ def migrate_to_component(
     component_id: ComponentId,
     schedule: Schedule,
     context: JobExecutionContext,
-):
+) -> None:
     """Assuming original component assigned to the host didn't have enough tasks anymore,
     we invoke this function and update state to reflect it
     """

@@ -58,11 +58,11 @@ class TaskDefinition(CascadeBaseModel):
     )
 
     @staticmethod
-    def func_dec(f: str) -> Callable:
-        return cast(Callable, cloudpickle.loads(b64decode(f)))
+    def func_dec(f: str) -> Callable[..., Any]:
+        return cast(Callable[..., Any], cloudpickle.loads(b64decode(f)))
 
     @staticmethod
-    def func_enc(f: Callable) -> str:
+    def func_enc(f: Callable[..., Any]) -> str:
         return b64encode(cloudpickle.dumps(f)).decode("ascii")
 
 
@@ -235,7 +235,7 @@ class CheckpointSpec(CascadeBaseModel):
     """
 
     storage_type: CheckpointStorageType
-    storage_params: Any
+    storage_params: str
     # NOTE you can configure "start from previous checkpoint" and "save to a new
     # checkpoint" both at the same time!
     retrieve_id: StorageId | None  # empty if not retrieving
