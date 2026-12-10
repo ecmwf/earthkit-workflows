@@ -80,7 +80,7 @@ class JobRouter:
         self.max_jobs_history = max_jobs_history
         self.max_queue_length = max_queue_length
         self.jobs_queue: OrderedDict[JobId, api.JobSpec] = OrderedDict()
-        # NOTE UTC enqueue time per job, dropped when the job leaves the queue or is evicted
+        # NOTE the reason for keeping enqueued_at is to be able to, eventually, retrieve the log / logdir
         self.enqueued_at: dict[JobId, dt.datetime] = {}
         # NOTE may contain jobs already evicted from `jobs`, if their processes are still running
         self.procs: dict[JobId, SpawnedJob] = {}
