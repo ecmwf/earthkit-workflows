@@ -7,5 +7,22 @@ on:
 
 jobs:
   deploy:
-    uses: ecmwf/reusable-workflows/.github/workflows/cd-pypi.yml@v2
-    secrets: inherit
+    runs-on: platform-builder-docker
+    container:
+      image: eccr.ecmwf.int/public-ci-images/ubuntu26.04-base
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.12" # NOTE pinned for reproducible locks and exports; bump in all workflows together and re-run `uv lock --check`
+      - uses: extractions/setup-just@v3
+      - run: |
+          set -euo pipefail
+          uv sync
+          just build
+          uvx twine check dist/*
+          uvx twine upload dist/*
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
