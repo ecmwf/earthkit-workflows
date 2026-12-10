@@ -30,6 +30,7 @@ jobs:
       - uses: extractions/setup-just@v3
       - run: |
           set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" # NOTE runs in container have different uid than when checked out
           export UV_PYTHON="${{ matrix.python_version }}" # NOTE we dont use --python because that wont propagate inside just
           uv sync
           just fmt
