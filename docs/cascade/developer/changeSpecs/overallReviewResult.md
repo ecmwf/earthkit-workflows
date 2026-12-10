@@ -209,16 +209,6 @@ Note: the duplication with `ygg` itself is tracked (see `overallReviewState.md`)
 
 ---
 
-## 23. [P1] `get_mp_ctx` tuple-vs-string bug
-
-**Guideline**: safety and soundness.
-
-**Breach**: `src/cascade/executor/platform/__init__.py:66` `elif situation in ("executor-loc"):` is a substring test on a string, not a tuple membership. It works today only by coincidence of the literal values.
-
-**Hints**: `situation == "executor-loc"` or `in ("executor-loc",)`.
-
----
-
 ## 24. [P3] Contracts mutated in place, object-oriented leftovers
 
 **Guideline**: Common Code Guidelines -- keep contract objects plain, stateless, frozen; data-oriented over object-oriented.
