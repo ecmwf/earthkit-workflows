@@ -77,6 +77,7 @@ markers = ["concurrency_filelock"]
 line-length = 140
 lint.ignore = [ "E722", "E731", "E741" ]
 lint.select = ["I", "F"]
+# TODO eventually remove these
 lint.per-file-ignores = { "src/earthkit/**" = ["F"], "tests/**" = ["F"], "benchmarks/**" = ["F"], "docs/**" = ["F"], "integration_tests/**" = ["F"] }
 
 [tool.ty.src]

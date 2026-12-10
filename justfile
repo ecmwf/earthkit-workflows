@@ -10,6 +10,7 @@
 set dotenv-path := ".env"
 
 val:
+    # TODO eventually replace with plain `uv run ty check`, needs benchmark fixing, utilization of scripts, etc
     uv run ty check src
     uv run ty check tests
     uv run ty check integration_tests
