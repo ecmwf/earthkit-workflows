@@ -65,7 +65,7 @@ def _run_one_job(logging_config: LoggingConfig, workers: int) -> str:
 def test_file_logging_with_templates(tmp_path: Path) -> None:
     cfg = LoggingConfig(
         gateway_path_template=str(tmp_path / "gateway" / "gw-{createdAt}"),
-        job_path_template=str(tmp_path / "jobs" / "job-{createdAt}-{jobId}" / "{hostAndRole}"),
+        job_path_template=str(tmp_path / "jobs" / "job-{createdAt}-{jobId}" / "{host}.{role}"),
     )
     job_id = _run_one_job(cfg, workers=2)
 
@@ -77,7 +77,7 @@ def test_file_logging_with_templates(tmp_path: Path) -> None:
     assert len(job_dirs) == 1
     assert job_dirs[0].name.startswith("job-") and job_dirs[0].name.endswith(f"Z-{job_id}")
     files = {f.name for f in job_dirs[0].iterdir()}
-    prefixes = {"controller", "host_0.executor", "host_0.shm", "host_0.dsr"}
+    prefixes = {"controller.controller", "host_0.executor", "host_0.shm", "host_0.dsr"}
     worker_prefixes = {f.split(".logs.txt")[0] for f in files if ".worker_" in f and f.endswith(".logs.txt")}
     assert len(worker_prefixes) == 2
     assert all(w.startswith("host_0.worker_") for w in worker_prefixes)

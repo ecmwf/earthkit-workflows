@@ -20,7 +20,7 @@ from pathlib import Path
 import orjson
 
 from cascade.controller.report import JobId
-from cascade.deployment.logging import LoggingConfig, created_at_token
+from cascade.deployment.logging import LoggingConfig, LoggingKey, created_at_token
 from cascade.gateway.api import JobSpec, SlurmCluster
 from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range
 from cascade.gateway.spawning.wheels import EkwInstallSpec
@@ -88,7 +88,7 @@ def spawn_slurm(
     with open(job_instance_path, "wb") as f:
         f.write(orjson.dumps(job_spec.job_instance.model_dump()))
 
-    logging_ser = loggingConfig.withContext(jobId=job_id, createdAt=created_at_token(enqueued_at)).ser_cliparam()
+    logging_ser = loggingConfig.withContext({LoggingKey.jobId: job_id, LoggingKey.createdAt: created_at_token(enqueued_at)}).ser_cliparam()
     exports = {
         **job_spec.envvars,
         "EXECUTOR_HOSTS": str(infra.hosts),
