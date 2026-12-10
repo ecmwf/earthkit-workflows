@@ -12,12 +12,13 @@ from typing import Literal, NewType
 Delivery = Literal["reliable", "best_effort"]
 Lane = Literal["control", "bulk"]
 HostId = NewType("HostId", str)
+Address = NewType("Address", str)  # zmq address of a ygg endpoint
 
 
 @dataclass(frozen=True, eq=True, slots=True)
 class HostEndpoints:
-    control: str
-    bulk: str | None = None
+    control: Address
+    bulk: Address | None = None
 
 
 @dataclass(frozen=True, eq=True, slots=True)
@@ -50,5 +51,5 @@ class YggConfig:
 class IncomingMessage:
     payload: bytes
     lane: Lane
-    source_address: str | None
+    source_address: Address | None
     message_id: int | None

@@ -102,9 +102,9 @@ def test_executor():
     )
 
     # cluster setup
-    c1 = "tcp://localhost:12545"
-    m1 = f"tcp://{platform.get_bindabble_self()}:12546"
-    d1 = f"tcp://{platform.get_bindabble_self()}:12547"
+    c1 = BackboneAddress("tcp://localhost:12545")
+    m1 = BackboneAddress(f"tcp://{platform.get_bindabble_self()}:12546")
+    d1 = BackboneAddress(f"tcp://{platform.get_bindabble_self()}:12547")
     p = get_mp_ctx("executor-loc").Process(target=launch_executor, args=(job, c1, 12546, "executor1"))
     import time
 

@@ -20,9 +20,10 @@ as externally to eg Controller or Runner
 # participating in cascade computation come from the exact same install (commit hash)
 
 from dataclasses import dataclass
-from typing import TypeVar, dataclass_transform
+from typing import NewType, TypeVar, dataclass_transform
 
 from cascade.low.core import CheckpointStorageType, DatasetId, HostId, TaskId, WorkerId
+from cascade.shm.api import DeserFun
 
 # Meta
 
@@ -34,7 +35,7 @@ def message(cls: type[_T]) -> type[_T]:
     return dataclass(frozen=True, eq=True, slots=True)(cls)
 
 
-BackboneAddress = str  # eg zmq address
+BackboneAddress = NewType("BackboneAddress", str)  # eg zmq address
 
 ## Msgs
 
@@ -108,7 +109,7 @@ class DatasetTransmitPayloadHeader:
     confirm_address: BackboneAddress
     confirm_idx: int
     ds: DatasetId
-    deser_fun: str
+    deser_fun: DeserFun
 
 
 @message

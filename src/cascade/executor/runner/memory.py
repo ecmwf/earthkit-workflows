@@ -23,14 +23,15 @@ from cascade.low.core import NO_OUTPUT_PLACEHOLDER, DatasetId, WorkerId
 from cascade.low.exceptions import CascadeError, CascadeInfrastructureError, CascadeInternalError
 from cascade.low.func import md5hash24
 from cascade.low.tracing import Microtrace, timer
+from cascade.shm.api import ShmKey
 from cascade.shm.func import ShmInfrastructureError, ShmInternalError
 
 logger = logging.getLogger(__name__)
 
 
-def ds2shmid(ds: DatasetId) -> str:
+def ds2shmid(ds: DatasetId) -> ShmKey:
     # we cant use too long file names for shm, https://trac.macports.org/ticket/64806
-    return md5hash24(ds.task + ds.output)
+    return ShmKey(md5hash24(ds.task + ds.output))
 
 
 @contextmanager

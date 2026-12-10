@@ -11,6 +11,7 @@ import cascade.executor.serde as serde
 from cascade.executor.msg import DatasetPersistSuccess, DatasetTransmitPayload
 from cascade.low.core import DatasetId, HostId, TaskId
 from cascade.low.execution_context import VirtualCheckpointHost
+from cascade.shm.api import DeserFun
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ class State:
         if dataset in self.to_persist and dataset not in self.persist_queue:
             self.persist_queue[dataset] = at
 
-    def receive_payload(self, ds: DatasetId, payload: bytes, deser_fun: str) -> None:
+    def receive_payload(self, ds: DatasetId, payload: bytes, deser_fun: DeserFun) -> None:
         """Stores deserialized value into outputs, considers purge"""
         # NOTE ifneedbe get annotation from job.tasks[event.ds.task].definition.output_schema[event.ds.output]
         self.outputs[ds] = serde.des_output(payload, "Any", deser_fun)

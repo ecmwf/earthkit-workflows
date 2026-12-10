@@ -275,4 +275,4 @@ class ReliableSender:
 
 
 def worker_address(workerId: WorkerId, workerAttemptCnt: int) -> BackboneAddress:
-    return f"ipc:///tmp/{repr(workerId)}.{workerAttemptCnt}.socket"
+    return BackboneAddress(f"ipc:///tmp/{repr(workerId)}.{workerAttemptCnt}.socket")

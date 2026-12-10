@@ -27,6 +27,7 @@ from multiprocessing.shared_memory import SharedMemory
 
 import cascade.shm.algorithms as algorithms
 import cascade.shm.disk as disk
+from cascade.shm.api import NO_DESER, NO_READER, NO_SHMID, DeserFun, ReaderId, ShmId, ShmKey
 from cascade.shm.func import ShmInfrastructureError, ShmInternalError, assert_never
 
 logger = logging.getLogger(__name__)
@@ -61,15 +62,15 @@ STALE_READ = FIFTEEN_MINUTES
 
 @dataclass
 class Dataset:
-    shmid: str
+    shmid: ShmId
     size: int
     status: DatasetStatus
 
     created: int
-    ongoing_reads: dict[str, int]
+    ongoing_reads: dict[ReaderId, int]
     retrieved_first: int
     retrieved_last: int
-    deser_fun: str
+    deser_fun: DeserFun
     delayed_purge: bool = False
 
     def is_pageoutable(self, ref_time: int) -> bool:
@@ -107,7 +108,7 @@ class Manager:
 
     def __init__(self, prefix: str, capacity: int | None = None) -> None:
         # key is as understood by the external apps
-        self.datasets: dict[str, Dataset] = {}
+        self.datasets: dict[ShmKey, Dataset] = {}
         default_capacity = get_capacity()
         if not capacity:
             capacity = default_capacity
@@ -124,22 +125,22 @@ class Manager:
         self.disk = disk.Disk()
         self.prefix = prefix
 
-    def add(self, key: str, size: int, deser_fun: str) -> tuple[str, str]:
+    def add(self, key: ShmKey, size: int, deser_fun: DeserFun) -> tuple[ShmId, str]:
         if key in self.datasets:
-            return "", "conflict"
+            return NO_SHMID, "conflict"
 
         # TODO round the size up to page multiple?
         if size > self.capacity:
-            return "", "capacity exceeded"
+            return NO_SHMID, "capacity exceeded"
 
         if size > self.free_space:
             self.page_out_at_least(size - self.free_space)
-            return "", "wait"
+            return NO_SHMID, "wait"
         self.free_space -= size
 
         h = hashlib.new("md5", usedforsecurity=False)
         h.update((key).encode())
-        shmid = self.prefix + h.hexdigest()[: (24 - len(self.prefix))]
+        shmid = ShmId(self.prefix + h.hexdigest()[: (24 - len(self.prefix))])
 
         self.datasets[key] = Dataset(
             shmid=shmid,
@@ -153,7 +154,7 @@ class Manager:
         )
         return shmid, ""
 
-    def close_callback(self, key: str, rdid: str) -> None:
+    def close_callback(self, key: ShmKey, rdid: ReaderId) -> None:
         if not rdid:
             if self.datasets[key].status != DatasetStatus.created:
                 raise ShmInternalError(f"invalid transition from {self.datasets[key].status} for {key} and {rdid}")
@@ -169,7 +170,7 @@ class Manager:
         if self.datasets[key].delayed_purge and not self.datasets[key].ongoing_reads:
             self.purge(key, False)
 
-    def page_out(self, key: str) -> None:
+    def page_out(self, key: ShmKey) -> None:
         ds = self.datasets[key]
         if ds.status != DatasetStatus.in_memory and not bool(ds.ongoing_reads):
             logger.warning(f"risky page out on {ds}, assuming staledness")
@@ -205,9 +206,9 @@ class Manager:
         winners = algorithms.lottery(candidates, amount)
         self.pageout_count = len(winners)
         for winner in winners:
-            self.page_out(winner)
+            self.page_out(ShmKey(winner))
 
-    def page_in(self, key: str) -> None:
+    def page_in(self, key: ShmKey) -> None:
         ds = self.datasets[key]
         if ds.status != DatasetStatus.on_disk:
             raise ShmInternalError(f"invalid restore on {ds}")
@@ -226,7 +227,7 @@ class Manager:
 
         self.disk.page_in(ds.shmid, ds.size, callback)
 
-    def get(self, key: str) -> tuple[str, int, str, str, str]:
+    def get(self, key: ShmKey) -> tuple[ShmId, int, ReaderId, DeserFun, str]:
         ds = self.datasets[key]
         if ds.status in (
             DatasetStatus.created,
@@ -234,19 +235,19 @@ class Manager:
             DatasetStatus.paging_out,
         ):
             logger.debug(f"returing wait on {key} because of {ds.status=}")
-            return "", 0, "", "", "wait"
+            return NO_SHMID, 0, NO_READER, NO_DESER, "wait"
         if ds.status == DatasetStatus.on_disk:
             if ds.size > self.free_space:
                 self.page_out_at_least(ds.size - self.free_space)
                 logger.debug(f"returing wait on {key} because of page out issued first")
-                return "", 0, "", "", "wait"
+                return NO_SHMID, 0, NO_READER, NO_DESER, "wait"
             self.page_in(key)
             logger.debug(f"returing wait on {key} because of page in issued")
-            return "", 0, "", "", "wait"
+            return NO_SHMID, 0, NO_READER, NO_DESER, "wait"
         if ds.status != DatasetStatus.in_memory:
             assert_never(ds.status)
         while True:
-            rdid = str(uuid.uuid4())[:8]
+            rdid = ReaderId(str(uuid.uuid4())[:8])
             if rdid not in ds.ongoing_reads:
                 break
         retrieved = time.time_ns()
@@ -256,7 +257,7 @@ class Manager:
         ds.retrieved_last = retrieved
         return ds.shmid, ds.size, rdid, ds.deser_fun, ""
 
-    def purge(self, key: str, is_exit: bool = False) -> None:
+    def purge(self, key: ShmKey, is_exit: bool = False) -> None:
         if key not in self.datasets:
             # NOTE known cases for this appearing:
             # - a1/ a TaskSequence([t1, t2], publish={t2}) is sent by controller

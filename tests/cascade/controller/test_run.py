@@ -79,8 +79,8 @@ def run_cluster(
     ensure_clean_zmq_state()
     if not preschedule:
         preschedule = precompute(job.jobInstance)
-    c = f"tcp://localhost:{portBase}"
-    m = f"tcp://localhost:{portBase + 1}"
+    c = BackboneAddress(f"tcp://localhost:{portBase}")
+    m = BackboneAddress(f"tcp://localhost:{portBase + 1}")
     ps = []
     for i, executor in enumerate(range(executors)):
         p = Process(target=launch_executor, args=(job.jobInstance, c, portBase + 1 + i * 10, i, test_name))

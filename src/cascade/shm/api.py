@@ -11,13 +11,22 @@ import os
 import socket
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Protocol, Type, cast, runtime_checkable
+from typing import NewType, Protocol, Type, cast, runtime_checkable
 
 from typing_extensions import Self
 
 from cascade.shm.func import ShmInternalError
 
 logger = logging.getLogger(__name__)
+
+ShmKey = NewType("ShmKey", str)  # dataset name as understood by the shm clients
+ShmId = NewType("ShmId", str)  # name of the underlying shared memory block
+ReaderId = NewType("ReaderId", str)  # identifies one open read of a dataset
+DeserFun = NewType("DeserFun", str)  # fully qualified name of a deserializer
+
+NO_SHMID = ShmId("")
+NO_READER = ReaderId("")
+NO_DESER = DeserFun("")
 
 # TODO too much manual serde... either automate it based on dataclass field inspection, or just pickle it
 # (mind the server.recv/client.recv comment tho)
@@ -45,40 +54,43 @@ class Comm(Protocol):
 
 @dataclass(frozen=True, eq=True, slots=True)
 class GetRequest:
-    key: str
+    key: ShmKey
 
     def ser(self) -> bytes:
         return ser_str(self.key)
 
     @classmethod
     def deser(cls, data: memoryview) -> Self:
-        key, _ = deser_str(data)
+        key_, _ = deser_str(data)
+        key = ShmKey(key_)
         return cls(key=key)
 
 
 @dataclass(frozen=True, eq=True, slots=True)
 class PurgeRequest:
-    key: str
+    key: ShmKey
 
     def ser(self) -> bytes:
         return ser_str(self.key)
 
     @classmethod
     def deser(cls, data: memoryview) -> Self:
-        key, _ = deser_str(data)
+        key_, _ = deser_str(data)
+        key = ShmKey(key_)
         return cls(key=key)
 
 
 @dataclass(frozen=True, eq=True, slots=True)
 class DatasetStatusRequest:
-    key: str
+    key: ShmKey
 
     def ser(self) -> bytes:
         return ser_str(self.key)
 
     @classmethod
     def deser(cls, data: memoryview) -> Self:
-        key, _ = deser_str(data)
+        key_, _ = deser_str(data)
+        key = ShmKey(key_)
         return cls(key=key)
 
 
@@ -103,11 +115,11 @@ class DatasetStatusResponse:
 
 @dataclass(frozen=True, eq=True, slots=True)
 class GetResponse:
-    shmid: str
+    shmid: ShmId
     l: int
-    rdid: str
+    rdid: ReaderId
     error: str
-    deser_fun: str
+    deser_fun: DeserFun
 
     def ser(self) -> bytes:
         return self.l.to_bytes(8, "big") + ser_str(self.deser_fun) + ser_str(self.shmid) + ser_str(self.rdid) + ser_str(self.error)
@@ -115,18 +127,21 @@ class GetResponse:
     @classmethod
     def deser(cls, data: memoryview) -> Self:
         l, data = int.from_bytes(data[:8], "big"), data[8:]
-        deser_fun, data = deser_str(data)
-        shmid, data = deser_str(data)
-        rdid, data = deser_str(data)
+        deser_fun_, data = deser_str(data)
+        deser_fun = DeserFun(deser_fun_)
+        shmid_, data = deser_str(data)
+        shmid = ShmId(shmid_)
+        rdid_, data = deser_str(data)
+        rdid = ReaderId(rdid_)
         error, _ = deser_str(data)
         return cls(l=l, shmid=shmid, rdid=rdid, error=error, deser_fun=deser_fun)
 
 
 @dataclass(frozen=True, eq=True, slots=True)
 class AllocateRequest:
-    key: str
+    key: ShmKey
     l: int
-    deser_fun: str
+    deser_fun: DeserFun
 
     def ser(self) -> bytes:
         return self.l.to_bytes(8, "big") + ser_str(self.deser_fun) + ser_str(self.key)
@@ -134,14 +149,16 @@ class AllocateRequest:
     @classmethod
     def deser(cls, data: memoryview) -> Self:
         l, data = int.from_bytes(data[:8], "big"), data[8:]
-        deser_fun, data = deser_str(data)
-        key, _ = deser_str(data)
+        deser_fun_, data = deser_str(data)
+        deser_fun = DeserFun(deser_fun_)
+        key_, _ = deser_str(data)
+        key = ShmKey(key_)
         return cls(l=l, key=key, deser_fun=deser_fun)
 
 
 @dataclass(frozen=True, eq=True, slots=True)
 class AllocateResponse:
-    shmid: str
+    shmid: ShmId
     error: str
 
     def ser(self) -> bytes:
@@ -149,23 +166,26 @@ class AllocateResponse:
 
     @classmethod
     def deser(cls, data: memoryview) -> Self:
-        shmid, data = deser_str(data)
+        shmid_, data = deser_str(data)
+        shmid = ShmId(shmid_)
         error, _ = deser_str(data)
         return cls(shmid=shmid, error=error)
 
 
 @dataclass(frozen=True, eq=True, slots=True)
 class CloseCallback:
-    key: str
-    rdid: str
+    key: ShmKey
+    rdid: ReaderId
 
     def ser(self) -> bytes:
         return ser_str(self.key) + ser_str(self.rdid)
 
     @classmethod
     def deser(cls, data: memoryview) -> Self:
-        key, data = deser_str(data)
-        rdid, _ = deser_str(data)
+        key_, data = deser_str(data)
+        key = ShmKey(key_)
+        rdid_, _ = deser_str(data)
+        rdid = ReaderId(rdid_)
         return cls(key=key, rdid=rdid)
 
 

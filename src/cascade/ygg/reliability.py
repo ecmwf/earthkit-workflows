@@ -10,7 +10,7 @@ import time
 from dataclasses import dataclass
 
 from cascade.ygg.func import YggInfrastructureError
-from cascade.ygg.types import HostId, Lane, RetryPolicy, YggConfig
+from cascade.ygg.types import Address, HostId, Lane, RetryPolicy, YggConfig
 
 
 @dataclass
@@ -18,7 +18,7 @@ class InflightMessage:
     idx: int
     host: HostId
     lane: Lane
-    address: str
+    address: Address
     syn_frame: bytes
     payload_frame: bytes
     attempts: int = 0
@@ -28,7 +28,7 @@ class InflightMessage:
 class DedupCache:
     def __init__(self, ttl_ms: int) -> None:
         self._ttl_ns = ttl_ms * 1_000_000
-        self._seen: dict[tuple[int, str], int] = {}
+        self._seen: dict[tuple[int, Address], int] = {}
 
     def _purge(self, now_ns: int) -> None:
         watermark = now_ns - self._ttl_ns
@@ -36,7 +36,7 @@ class DedupCache:
         for key in stale:
             self._seen.pop(key, None)
 
-    def is_duplicate(self, idx: int, source: str, now_ns: int | None = None) -> bool:
+    def is_duplicate(self, idx: int, source: Address, now_ns: int | None = None) -> bool:
         now = now_ns if now_ns is not None else time.time_ns()
         self._purge(now)
         key = (idx, source)
@@ -45,7 +45,7 @@ class DedupCache:
         self._seen[key] = now
         return False
 
-    def purge_from(self, address: str) -> None:
+    def purge_from(self, address: Address) -> None:
         """Remove all dedup cache entries from a specific sender address.
 
         This is useful when a sender finishes and you want to reclaim memory

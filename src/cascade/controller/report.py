@@ -24,7 +24,9 @@ from cascade.low.execution_context import JobExecutionContext
 from cascade.low.func import CascadeBaseModel
 from cascade.ygg.api import YggNode
 from cascade.ygg.func import YggInfrastructureError, YggInternalError
-from cascade.ygg.types import HostEndpoints
+from cascade.ygg.types import Address, HostEndpoints, HostId
+
+GATEWAY_HOST = HostId("gateway")
 
 logger = logging.getLogger(__name__)
 
@@ -98,11 +100,11 @@ class ReporterChannel:
         bind_base = f"tcp://{platform.get_bindabble_self()}"
         with ygg_guard("reporter init"):
             self._ygg = YggNode(f"{bind_base}:*")
-            self._ygg.register_host("gateway", HostEndpoints(control=address))
+            self._ygg.register_host(GATEWAY_HOST, HostEndpoints(control=Address(address)))
 
     def send(self, report: ControllerReport) -> None:
         with ygg_guard("report send"):
-            self._ygg.send_message_to_host("gateway", serialize(report), lane="control")
+            self._ygg.send_message_to_host(GATEWAY_HOST, serialize(report), lane="control")
             self._ygg.poll_messages(timeout_ms=0)
             self._ygg.retry_outstanding()
 

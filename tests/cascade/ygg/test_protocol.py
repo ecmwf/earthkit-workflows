@@ -1,8 +1,9 @@
 from cascade.ygg.protocol import Ack, Syn, parse_envelope, serialize_ack, serialize_syn
+from cascade.ygg.types import Address
 
 
 def test_protocol_roundtrip() -> None:
-    syn = Syn(idx=42, ack_address="tcp://127.0.0.1:1234")
+    syn = Syn(idx=42, ack_address=Address("tcp://127.0.0.1:1234"))
     ack = Ack(idx=42)
     assert parse_envelope(serialize_syn(syn)) == syn
     assert parse_envelope(serialize_ack(ack)) == ack
