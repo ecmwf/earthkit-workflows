@@ -8,6 +8,7 @@
 
 """Spawning for LocalProcesses infra spec."""
 
+import datetime as dt
 import logging
 import os
 import subprocess
@@ -15,7 +16,7 @@ import subprocess
 import orjson
 
 from cascade.controller.report import JobId
-from cascade.deployment.logging import LoggingConfig
+from cascade.deployment.logging import LoggingConfig, LoggingKey, created_at_token
 from cascade.gateway.api import JobSpec, LocalProcesses
 from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range
 
@@ -27,17 +28,22 @@ def spawn_local(
     addr: str,
     job_id: JobId,
     loggingConfig: LoggingConfig,
+    enqueued_at: dt.datetime,
     infra: LocalProcesses,
 ) -> SpawnedJob:
     base = ["python", "-m", "cascade.main", "local"]
 
+    # TODO remove the json at job collection time or earlier
     with open(f"/tmp/{job_id}.json", "wb") as f:
         f.write(orjson.dumps(job_spec.job_instance.model_dump()))
     base += ["--instance", f"/tmp/{job_id}.json"]
 
     infra_args = ["--workers_per_host", f"{infra.workers_per_host}", "--hosts", f"{infra.hosts}"]
     report = ["--report_address", f"{addr},{job_id}"]
-    logs = ["--loggingConfigSer", loggingConfig.withContext(f"job_{job_id}").ser_cliparam()]
+    logs = [
+        "--loggingConfigSer",
+        loggingConfig.withContext({LoggingKey.jobId: job_id, LoggingKey.createdAt: created_at_token(enqueued_at)}).ser_cliparam(),
+    ]
     port_base = allocate_port_range(1 + infra.hosts * infra.workers_per_host * 10)
     # NOTE new session => own process group, so that we can kill the whole tree (executors, workers, ...)
     # in case the controller fails to shut them down

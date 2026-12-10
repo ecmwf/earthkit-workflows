@@ -16,7 +16,7 @@ import zmq
 from packaging.version import Version
 
 import cascade.executor.serde as serde
-from cascade.deployment.logging import init_from_obj
+from cascade.deployment.logging import init_from_obj, process_log_paths
 from cascade.executor.comms import callback, worker_address
 from cascade.executor.msg import (
     BackboneAddress,
@@ -150,7 +150,8 @@ def execute_sequence(
 
 def entrypoint(workerSetup: WorkerSetup, runnerContext: RunnerContext) -> None:
     """Main runner loop for a worker process."""
-    init_from_obj(runnerContext.loggingConfig, f"worker_{workerSetup.workerId.worker}")
+    worker_role = f"worker_{workerSetup.workerId.worker}"
+    init_from_obj(runnerContext.loggingConfig, process_log_paths(runnerContext.loggingConfig, worker_role))
     ensure_clean_zmq_state()
     ctx = get_context()
     socket = ctx.socket(zmq.PULL)

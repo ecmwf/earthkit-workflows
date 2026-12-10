@@ -49,14 +49,12 @@ earthkit-workflows allows for declaring such task graphs using a neat fluent API
 Install via `pip` with:
 
 ```
-$ pip install 'earthkit-workflows[all]'
+$ pip install 'earthkit-workflows'
 ```
 
-For development, you can use `pip install -e .` though there is currently an issue with earthkit masking. Additionally you may want to install pre-commit hooks via
-```
-$ pip install pre-commit
-$ pre-commit install
-```
+For development, best use `uv`, as captured in the [justfile](./justfile), as well as `prek` (configured compatibly with `pre-commit`). For more information about development, see [docs](./docs/cascade/developer).
+
+For deployment and operations, we have only basic documentation [in place](./docs/cascade/operator) at the moment.
 
 ## Quick Start
 
@@ -96,7 +94,7 @@ There is also `python -m cascade.benchmarks local <..>` -- you may use that as a
 
 ## Documentation
 
-Not yet available.
+Start with [architecture overview](./docs/cascade/architecture.md), then follow with the developer or operator specific guidelines.
 
 ## Contributions and Support
 Due to the maturity and status of the project, there is no support provided -- unless the usage of this project happens within some higher-status initiative that ECMWF participates at.

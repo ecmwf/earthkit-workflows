@@ -176,7 +176,7 @@ class Executor:
             target=shm_server,
             kwargs={
                 "capacity": shm_vol_gb * (1024**3) if shm_vol_gb else None,
-                "logging_config": as_dict_config(self.loggingConfig, "shm"),
+                "logging_config": as_dict_config(self.loggingConfig, process_log_paths(self.loggingConfig, "shm")),
                 "shm_pref": f"sCasc{self.host}",
                 "socket_addr": shm_port,
             },
@@ -190,7 +190,7 @@ class Executor:
                 self.mlistener.address,
                 self.daddress,
                 self.host,
-                as_dict_config(self.loggingConfig, "dsr"),
+                as_dict_config(self.loggingConfig, process_log_paths(self.loggingConfig, "dsr")),
             ),
         )
         self.data_server.start()

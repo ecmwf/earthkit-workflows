@@ -11,6 +11,7 @@
 import os
 import subprocess
 import sys
+import time
 from time import monotonic_ns
 
 from cascade.controller.report import JobId, JobProgress, JobProgressStarted
@@ -163,3 +164,29 @@ def test_shutdown_selected() -> None:
         # idempotent
         assert router.shutdown([running, queued]) == []
         assert router.active_jobs == 1
+
+
+def test_enqueue_time_per_job_and_eviction() -> None:
+    with _make_ygg() as ygg:
+        router = _make_router(ygg)
+        router.max_concurrent_jobs = 1
+        router.active_jobs = 1  # keep jobs queued
+        spec = JobSpec(
+            job_instance=JobInstanceRich(jobInstance=JobInstance(tasks={}, edges=[]), checkpointSpec=None),
+            envvars={},
+            infra_spec=LocalProcesses(workers_per_host=1, hosts=1),
+        )
+        first, _ = router.enqueue_job(spec)
+        time.sleep(0.01)
+        second, _ = router.enqueue_job(spec)
+        assert first is not None and second is not None
+        assert router.enqueued_at[first] < router.enqueued_at[second]
+
+        router.jobs[first] = _make_job()
+        router.jobs[first].progress = JobProgress.succeeded()
+        router.job_submission_order = [first, second]
+        router.completed_jobs = 1
+        router.max_jobs_history = 0
+        router.reap_and_maybe_evict()
+        assert first not in router.enqueued_at
+        assert second in router.enqueued_at

@@ -20,7 +20,7 @@ import orjson
 import cascade.executor.platform as platform
 from cascade.controller.impl import run
 from cascade.controller.report import Reporter
-from cascade.deployment.logging import DefaultLoggingConfig, LoggingConfig, init_from_cliparam, init_from_obj
+from cascade.deployment.logging import LoggingConfig, LoggingKey, init_from_cliparam, init_from_obj, parse_cliparam, process_log_paths
 from cascade.executor.bridge import Bridge
 from cascade.executor.comms import callback
 from cascade.executor.executor import Executor, address_of
@@ -43,7 +43,7 @@ def launch_executor(
     loggingConfig: LoggingConfig,
     url_base: str,
 ):
-    init_from_obj(loggingConfig, "executor")
+    init_from_obj(loggingConfig, process_log_paths(loggingConfig, "executor"))
     # NOTE we install explicitly as we may be a forkserver/spawn child, or a standalone process
     platform.install_sigterm_exit()
     executor: Executor | None = None
@@ -83,7 +83,7 @@ def run_locally(
 ) -> dict[DatasetId, Any]:
     # NOTE the provided job may cary traces of imports we dont want to pollute executor with
     job = JobInstanceRich(**orjson.loads(job.model_dump_json().encode()))
-    loggingConfig = init_from_cliparam(loggingConfigSer, "controller")
+    loggingConfig = init_from_cliparam(loggingConfigSer, "controller", host="controller")
     logger.debug(f"local run starting with {hosts=} and {workers=} on {portBase=}")
     c = f"tcp://localhost:{portBase}"
     # NOTE the reporter makes sure the gateway learns of failure even if we die before `run` starts
@@ -103,7 +103,7 @@ def run_locally(
                     portBase + 1 + i * 10,
                     localIdx2hostId(i),
                     None,
-                    loggingConfig.withContext(f"host_{i}"),
+                    loggingConfig.withContext({LoggingKey.host: f"host_{i}"}),
                     "tcp://localhost",
                 ),
             )
@@ -176,7 +176,7 @@ def main_dist(
     jobInstanceRich = _deserialize(instance)
 
     if idx == 0:
-        loggingConfig = init_from_cliparam(loggingConfigSer, "controller")
+        loggingConfig = init_from_cliparam(loggingConfigSer, "controller", host="controller")
         reporter = Reporter(report_address)
         b = None
         tp = None
@@ -196,7 +196,7 @@ def main_dist(
         run(jobInstanceRich, b, preschedule, reporter)
 
     else:
-        loggingConfig = init_from_cliparam(loggingConfigSer, f"executor_{idx}")
+        loggingConfig = parse_cliparam(loggingConfigSer, "executor").withContext({LoggingKey.host: f"host_{idx}"})
         launch_executor(
             jobInstanceRich,
             controller_url,

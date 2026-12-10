@@ -8,13 +8,14 @@
 
 """Spawning for SshCluster infra spec."""
 
+import datetime as dt
 import logging
 import subprocess
 
 import orjson
 
 from cascade.controller.report import JobId
-from cascade.deployment.logging import LoggingConfig
+from cascade.deployment.logging import LoggingConfig, LoggingKey, created_at_token
 from cascade.gateway.api import JobSpec, SshCluster
 from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range, ssh_args
 from cascade.gateway.spawning.wheels import EkwInstallSpec, node_install_spec
@@ -48,6 +49,7 @@ def spawn_ssh(
     addr: str,
     job_id: JobId,
     loggingConfig: LoggingConfig,
+    enqueued_at: dt.datetime,
     infra: SshCluster,
     install_spec: EkwInstallSpec | None,
 ) -> SpawnedJob:
@@ -81,7 +83,7 @@ def spawn_ssh(
     controller_zmq_url = f"tcp://{controller_hostname}:{port}"
     logger.info(f"SSH job {job_id}: controller_zmq_url={controller_zmq_url}, n_executor_hosts={n_hosts}")
 
-    logging_ser = loggingConfig.withContext(f"job_{job_id}").ser_cliparam()
+    logging_ser = loggingConfig.withContext({LoggingKey.jobId: job_id, LoggingKey.createdAt: created_at_token(enqueued_at)}).ser_cliparam()
 
     def _build_dist_cmd(node_url: str, idx: int, report_arg: list[str]) -> list[str]:
         node_ek = node_ek_specs[node_url]

@@ -8,6 +8,7 @@
 
 """Spawning new processes for each SubmitJobRequest, locally or remotely."""
 
+import datetime as dt
 import logging
 
 from cascade.controller.report import JobId
@@ -31,6 +32,7 @@ def spawn_subprocess(
     addr: str,
     job_id: JobId,
     loggingConfig: LoggingConfig,
+    enqueued_at: dt.datetime,
     troika_config: str | None,
     shared_path: str | None,
     install_spec: EkwInstallSpec | None,
@@ -44,10 +46,10 @@ def spawn_subprocess(
             return spawn_troika_singlehost(job_spec, addr, job_id, infra, infra.troika, troika_config)
         else:
             # TODO support logging config properly
-            return spawn_slurm(job_spec, addr, job_id, loggingConfig, infra, shared_path, install_spec)
+            return spawn_slurm(job_spec, addr, job_id, loggingConfig, enqueued_at, infra, shared_path, install_spec)
     elif isinstance(infra, LocalProcesses):
-        return spawn_local(job_spec, addr, job_id, loggingConfig, infra)
+        return spawn_local(job_spec, addr, job_id, loggingConfig, enqueued_at, infra)
     elif isinstance(infra, SshCluster):
-        return spawn_ssh(job_spec, addr, job_id, loggingConfig, infra, install_spec)
+        return spawn_ssh(job_spec, addr, job_id, loggingConfig, enqueued_at, infra, install_spec)
     else:
         raise CascadeUserError(f"unsupported infra_spec type: {type(infra)}")

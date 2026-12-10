@@ -10,7 +10,6 @@
 here we just match the right method of `gateway.router` based on what message we parsed
 """
 
-import datetime as dt
 import logging
 import os
 import socket
@@ -20,7 +19,7 @@ import zmq
 
 import cascade.executor.platform as platform
 import cascade.gateway.api as api
-from cascade.deployment.logging import init_from_cliparam
+from cascade.deployment.logging import init_gateway_from_cliparam
 from cascade.gateway.client import parse_request, serialize_response
 from cascade.gateway.router import JobRouter
 from cascade.gateway.spawning import EkwInstallSpec, prepare_install_spec
@@ -94,7 +93,7 @@ def serve(
     max_queue_length: int = 50,
     report_transport: str = "tcp",
 ) -> None:
-    loggingConfig = init_from_cliparam(loggingConfigSer, roleLoggingStr())
+    loggingConfig = init_gateway_from_cliparam(loggingConfigSer)
     # NOTE so that on sigterm we get to the `finally` below and terminate all jobs
     platform.install_sigterm_exit()
     logger.info(f"gateway starting to serve on host {socket.getfqdn()}")
@@ -153,10 +152,3 @@ def serve(
             logger.exception("failed to shutdown jobs")
         fe.close()
         ygg.close()
-
-
-def roleLoggingStr() -> str:
-    # In case there are multiple gateway restarts etc, we dont want to collide.
-    # For other roles this matters not -- they are distinguished by jobId in the name, or by #attempt counter
-    now = dt.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    return f"gateway.{now}"
