@@ -27,16 +27,6 @@ Line numbers refer to the reviewed commit and may drift.
 
 ---
 
-## 6. [P3] Versioning scaffolding contradicts Cross-Process Compatibility
-
-**Guideline**: Cross-Process Compatibility -- all processes come from the same commit, no versioning in messages.
-
-**Breach**: `src/cascade/executor/msg.py:26-50`: `VERSION = 1  # for serde compatibility`, `_Message` protocol with `__sdver__`, `element`/`message` decorators. None of it is used (grep finds no `@message`/`@element`), and the `Message` union below carries a "this explicit list is a disgrace" comment.
-
-**Hints**: delete `VERSION`, `_Message`, `element`, `message`, and the related TODO/NOTE comments. Keep the explicit `Message` union (it is the honest contract), drop the derogatory comment.
-
----
-
 ## 7. [P2] Missing `NewType` for semantically restricted primitives
 
 **Guideline**: Common Code Guidelines -- use `typing.NewType` for primitives in restricted contexts.
@@ -48,7 +38,7 @@ Line numbers refer to the reviewed commit and may drift.
 - `deser_fun: str` (fully qualified name of a deserializer) in `executor/msg.py:127`, `shm/api.py`, `executor/serde.py:70`; `annotation: str` in `executor/serde.py`.
 - `bridge.py` composes host ids by string concatenation `HostId("data." + host)` (`bridge.py:90,130,169,174,179,183,194,210`), bypassing any typing of the data-lane identity.
 
-**Hints**: introduce `BackboneAddress = NewType(...)`, `ygg.types.Address`, `shm.api.ShmKey`/`ShmId`/`ReaderId`, `executor.serde.DeserFun`. For the `data.` prefix, use a helper `data_host(host: HostId) -> HostId` or, better, register both lanes per host in ygg once migrated.
+**Hints**: replace the BackboneAddress with `BackboneAddress = NewType(...)`, introduce `ygg.types.Address`, `shm.api.ShmKey`/`ShmId`/`ReaderId`, `executor.serde.DeserFun`. For the `data.` prefix, use a helper `data_host(host: HostId) -> HostId`. Put a comment there `# TODO register both lanes per host in ygg once migrated` (but do not handle the migration yourself).
 
 ---
 

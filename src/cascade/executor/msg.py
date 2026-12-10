@@ -16,38 +16,22 @@ as externally to eg Controller or Runner
 # its native serde to json (due to having binary data, sets, etc), validation or swagger
 # generation, there is no point in the overhead. We are sticking to plain dataclasses
 
+# NOTE we dont apply any serde version into the messages, we assume *all* processes
+# participating in cascade computation come from the exact same install (commit hash)
+
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from typing import TypeVar, dataclass_transform
 
 from cascade.low.core import CheckpointStorageType, DatasetId, HostId, TaskId, WorkerId
 
-## Meta
+# Meta
 
-VERSION = 1  # for serde compatibility
-
-# TODO use dataclass_transform to get mypy understand that @message/@element produces dataclasses, and that @message produces Messages
-# Then replace the `@dataclass`es below with @message/@element
-# NOTE how would we deal with existing dataclasses like WorkerId?
+_T = TypeVar("_T")  # NOTE remove once 3.11 gone
 
 
-@runtime_checkable
-class _Message(Protocol):
-    @property
-    def __sdver__(self) -> int:
-        raise NotImplementedError
-
-
-def element(clazz):
-    """Any non-primitive class that can appear in a message"""
-    # NOTE possibly add more ext like forcing __slot__
-    return dataclass(frozen=True)(clazz)
-
-
-def message(clazz):
-    """A top-level standalone message that can be serialized"""
-    clazz = element(clazz)
-    clazz.__sdver__ = VERSION
-    return clazz
+@dataclass_transform(frozen_default=True, eq_default=True)
+def message(cls: type[_T]) -> type[_T]:
+    return dataclass(frozen=True, eq=True, slots=True)(cls)
 
 
 BackboneAddress = str  # eg zmq address
@@ -55,18 +39,18 @@ BackboneAddress = str  # eg zmq address
 ## Msgs
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class Syn:
     idx: int
     addr: BackboneAddress
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class Ack:
     idx: int
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class TaskSequence:
     worker: WorkerId  # worker for running those tasks
     tasks: tuple[TaskId, ...]  # to be executed in the given order
@@ -75,14 +59,14 @@ class TaskSequence:
     requires_new_worker: bool = False  # whether the first task needs a freshly started worker
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class TaskFailure:
     worker: WorkerId
     task: TaskId | None
     detail: str
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class RunnerRestartRequest:
     # Sent by runner when it realizes it cant continue but a restart may help
     # For example when encountering pip install conflict with accumulated state
@@ -90,19 +74,19 @@ class RunnerRestartRequest:
     remainder: TaskSequence
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class DatasetPublished:
     origin: WorkerId | HostId
     ds: DatasetId
     transmit_idx: int | None
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class DatasetPurge:
     ds: DatasetId
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class DatasetTransmitCommand:
     source: HostId
     target: HostId
@@ -111,7 +95,7 @@ class DatasetTransmitCommand:
     idx: int  # TODO consider using in tracing all over. Would need scheduler to assign it
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class DatasetPersistCommand:
     source: HostId
     ds: DatasetId
@@ -119,7 +103,7 @@ class DatasetPersistCommand:
     persist_params: str  # storage-type-specific serialization of params
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class DatasetTransmitPayloadHeader:
     confirm_address: BackboneAddress
     confirm_idx: int
@@ -127,32 +111,32 @@ class DatasetTransmitPayloadHeader:
     deser_fun: str
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class DatasetTransmitPayload:
     # NOTE separated into two submessages so that sending over wire can be done as two frames
     header: DatasetTransmitPayloadHeader
     value: bytes
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class DatasetTransmitFailure:
     host: HostId
     detail: str
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class DatasetPersistFailure:
     host: HostId
     detail: str
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class DatasetPersistSuccess:
     host: HostId
     ds: DatasetId
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class DatasetRetrieveCommand:
     target: HostId
     ds: DatasetId
@@ -160,30 +144,30 @@ class DatasetRetrieveCommand:
     retrieve_params: str  # storage-type-specific serialization of params
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class DatasetRetrieveFailure:
     host: HostId
     detail: str
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class DatasetRetrieveSuccess:
     host: HostId
     ds: DatasetId
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class ExecutorFailure:
     host: HostId
     detail: str
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class ExecutorExit:
     host: HostId
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class Worker:
     # NOTE keep in sync with low.core.Worker
     worker_id: WorkerId
@@ -192,7 +176,7 @@ class Worker:
     memory_mb: int
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class ExecutorRegistration:
     host: HostId
     maddress: BackboneAddress
@@ -201,22 +185,23 @@ class ExecutorRegistration:
     workers: tuple[Worker, ...]
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class ExecutorShutdown:
     pass
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class WorkerReady:
     worker: WorkerId
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@message
 class WorkerShutdown:
     pass
 
 
-# this explicit list is a disgrace -- see the _Message protocol above
+# NOTE it would be nice to have this automatically derived -- but how?
+# Doing it for runtime is easy, but this is a pure static information for `ty`
 Message = (
     Syn
     | Ack
