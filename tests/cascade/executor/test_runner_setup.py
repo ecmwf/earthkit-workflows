@@ -6,6 +6,7 @@
 # granted to it by virtue of its status as an intergovernmental organisation
 # nor does it submit to any jurisdiction.
 
+import multiprocessing
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -166,7 +167,7 @@ def test_launch_in_venv_multiprocessing(monkeypatch) -> None:
             fake_process.args = tuple(args)
             return fake_process
 
-    monkeypatch.setattr(setup.mp, "get_context", lambda method: _FakeContext())
+    monkeypatch.setattr(multiprocessing, "get_context", lambda method: _FakeContext())
 
     monkeypatch.setenv("CASCADE_NEW_WORKER_METHOD", "multiprocessing")
     handle = setup.launch_in_venv("demo.module", "/tmp/demo-venv", {"X_TEST": "1"})
@@ -193,7 +194,7 @@ def test_launch_in_venv_multiprocessing_redirects_stdio(monkeypatch) -> None:
             fake_process.args = tuple(args)
             return fake_process
 
-    monkeypatch.setattr(setup.mp, "get_context", lambda method: _FakeContext())
+    monkeypatch.setattr(multiprocessing, "get_context", lambda method: _FakeContext())
     monkeypatch.setenv("CASCADE_NEW_WORKER_METHOD", "multiprocessing")
 
     setup.launch_in_venv(

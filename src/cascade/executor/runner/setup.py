@@ -19,8 +19,6 @@ Each worker owns its own temporary venv. This module handles:
 
 import importlib
 import logging
-import multiprocessing as mp
-import multiprocessing.resource_tracker as resource_tracker
 import os
 import runpy
 import site
@@ -34,11 +32,10 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from multiprocessing.process import BaseProcess
 from multiprocessing.shared_memory import SharedMemory
-from typing import Any, Iterable, cast
+from typing import Iterable, cast
 
 import cloudpickle
 import orjson
-from packaging.version import Version
 from typing_extensions import Self
 
 import cascade.executor.platform as platform

@@ -16,8 +16,8 @@ from contextlib import AbstractContextManager, contextmanager
 from types import TracebackType
 from typing import Any, Generator, Iterable, Literal
 
-import cascade.executor.serde as serde
 import cascade.shm.client as shm_client
+from cascade.executor import serde
 from cascade.executor.comms import callback
 from cascade.executor.msg import BackboneAddress, DatasetPublished
 from cascade.low.core import NO_OUTPUT_PLACEHOLDER, DatasetId, WorkerId
@@ -106,7 +106,6 @@ class Memory(AbstractContextManager):
             # marking the task itself as completed -- its odd, but arguably better than
             # introducing a TaskCompleted message.
             logger.debug(f"fake publish of {outputId} for the sake of task completion")
-            shmid = ds2shmid(outputId)
             callback(self.callback, self._build_publish_message(outputId, True))
 
     def provide(self, inputId: DatasetId, annotation: str) -> Any:

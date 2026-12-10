@@ -18,7 +18,6 @@ from pybase64 import b64decode, b64encode
 from pydantic import Field
 from typing_extensions import Self
 
-from cascade.low.exceptions import CascadeInternalError
 from cascade.low.func import CascadeBaseModel
 
 # NOTE it would be tempting to dict[str|int, ...] at places where we deal with kwargs/args, instead of

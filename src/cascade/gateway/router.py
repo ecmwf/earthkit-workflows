@@ -21,7 +21,7 @@ import time
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass
-from typing import AbstractSet, Collection, Iterable
+from typing import AbstractSet, Collection
 
 import cascade.gateway.api as api
 from cascade.controller.report import (

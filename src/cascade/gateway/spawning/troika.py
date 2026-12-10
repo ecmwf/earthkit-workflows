@@ -38,7 +38,7 @@ def spawn_troika_singlehost(
     job_json_path = f"/tmp/cascJob.{job_id}.json"
     with open(job_json_path, "wb") as f:
         f.write(orjson.dumps(job_spec.job_instance.model_dump()))
-    script += f"python -m cascade.main local"
+    script += "python -m cascade.main local"
     script += f" --instance {job_json_path}"
 
     script += f" --workers_per_host {infra.workers_per_host} --hosts {infra.hosts}"
