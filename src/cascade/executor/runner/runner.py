@@ -14,6 +14,7 @@ Just io handling (ie, using Memory api), tracing and callable invocation
 import logging
 import os
 from collections.abc import Generator
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from time import perf_counter_ns
 from typing import Any, Callable
@@ -39,7 +40,7 @@ class ExecutionContext:
     # int: pos argument, str: kw argument. Values are dsid + annotation
     param_source: dict[TaskId, dict[int | str, tuple[DatasetId, str]]]
     callback: BackboneAddress
-    publish: set[DatasetId]
+    publish: AbstractSet[DatasetId]
 
 
 def run(taskId: TaskId, executionContext: ExecutionContext, memory: Memory) -> None:

@@ -13,6 +13,7 @@ Interaction with shm
 import logging
 import sys
 from contextlib import AbstractContextManager, contextmanager
+from types import TracebackType
 from typing import Any, Generator, Iterable, Literal
 
 import cascade.executor.serde as serde
@@ -70,7 +71,7 @@ class Memory(AbstractContextManager):
         # we even need to hotfix transmit_idx=-1 to not *crash* the controller with a double completion!
         return DatasetPublished(ds=outputId, origin=self.worker, transmit_idx=None if isTaskCompletion else -1)
 
-    def _publish(self, outputId: DatasetId, outputSchema: str, outputValue: Any, isTaskCompletion: bool):
+    def _publish(self, outputId: DatasetId, outputSchema: str, outputValue: Any, isTaskCompletion: bool) -> None:
         logger.debug(f"publishing {outputId}")
         shmid = ds2shmid(outputId)
         result_ser, deser_fun = timer(serde.ser_output, Microtrace.wrk_ser)(outputValue, outputSchema)
@@ -81,7 +82,7 @@ class Memory(AbstractContextManager):
             rbuf.close()
         callback(self.callback, self._build_publish_message(outputId, isTaskCompletion))
 
-    def additional_publish_local(self, outputIds: Iterable[tuple[DatasetId, str]]):
+    def additional_publish_local(self, outputIds: Iterable[tuple[DatasetId, str]]) -> None:
         # if eg due to a runner crash we need to interrupt a task sequence, it may
         # trigger a publish of datasets which originally were not published
         for outputId, outputSchema in outputIds:
@@ -175,7 +176,7 @@ class Memory(AbstractContextManager):
             except Exception:
                 logger.exception("failed to free torch backend mem cache")
 
-    def __exit__(self, exc_type, exc_val, exc_tb) -> Literal[False]:
+    def __exit__(self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: TracebackType | None) -> Literal[False]:
         # this is required so that the Shm can be properly freed, otherwise you get 'pointers cannot be closed'
         del self.local
         for buf in self.bufs.values():

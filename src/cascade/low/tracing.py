@@ -16,6 +16,10 @@ import logging
 from enum import Enum
 from functools import wraps
 from time import perf_counter_ns, time_ns
+from typing import Callable, ParamSpec, TypeVar
+
+P = ParamSpec("P")
+R = TypeVar("R")
 
 d: dict[str, str] = {}
 
@@ -115,15 +119,15 @@ def mark(labels: Labels) -> None:
     marker.debug(f"{dataBegin}{event};{at=}")
 
 
-def trace(kind: Microtrace, value: int):
+def trace(kind: Microtrace, value: int) -> None:
     tracer.debug(f"{dataBegin}{kind.value}={value}")
 
 
-def timer(f, kind: Microtrace):
+def timer(f: Callable[P, R], kind: Microtrace) -> Callable[P, R]:
     """Don't use for distributed tracing as this relies on unsync time"""
 
     @wraps(f)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         start = perf_counter_ns()
         rv = f(*args, **kwargs)
         end = perf_counter_ns()

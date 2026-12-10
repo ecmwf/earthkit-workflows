@@ -42,7 +42,7 @@ def launch_executor(
     shm_vol_gb: int | None,
     loggingConfig: LoggingConfig,
     url_base: str,
-):
+) -> None:
     init_from_obj(loggingConfig, process_log_paths(loggingConfig, "executor"))
     # NOTE we install explicitly as we may be a forkserver/spawn child, or a standalone process
     platform.install_sigterm_exit()

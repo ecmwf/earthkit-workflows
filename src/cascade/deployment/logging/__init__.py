@@ -39,7 +39,7 @@ import logging.config
 import pathlib
 import string
 from dataclasses import dataclass
-from typing import Literal, Mapping, cast
+from typing import Any, Literal, Mapping, cast
 
 import orjson
 import pybase64
@@ -185,7 +185,7 @@ def process_log_paths(loggingConfig: LoggingConfig, role: str) -> ProcessLogPath
     return _paths_for(prefix)
 
 
-def as_dict_config(loggingConfig: LoggingConfig, paths: ProcessLogPaths | None) -> dict:
+def as_dict_config(loggingConfig: LoggingConfig, paths: ProcessLogPaths | None) -> dict[str, Any]:
     if loggingConfig.disable:
         return {"version": 1, "disable_existing_loggers": True}
     if paths is not None:

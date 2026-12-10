@@ -31,7 +31,7 @@ from cascade.scheduler.core import (
 logger = logging.getLogger(__name__)
 
 
-def gang_check_ready(task: TaskId, gang_prep: GangPreparation):
+def gang_check_ready(task: TaskId, gang_prep: GangPreparation) -> None:
     """When a task becomes computable, mutate the gang_prep to possibly
     transition some gangs to `ready`
     """
@@ -156,7 +156,7 @@ def assign(schedule: Schedule, context: JobExecutionContext) -> Iterator[Assignm
         component_i = (component_i + 1) % len(components)
 
 
-def plan(schedule: Schedule, context: JobExecutionContext, assignments: list[Assignment]):
+def plan(schedule: Schedule, context: JobExecutionContext, assignments: list[Assignment]) -> None:
     """Given actions that were just sent to a worker, update state to reflect it, including preparation
     and planning for future assignments.
     Unlike `assign`, this is less performance critical, so slightly longer calculations can happen here.

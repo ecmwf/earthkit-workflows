@@ -34,7 +34,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from multiprocessing.process import BaseProcess
 from multiprocessing.shared_memory import SharedMemory
-from typing import Any, Iterable
+from typing import Any, Iterable, cast
 
 import cloudpickle
 import orjson
@@ -43,7 +43,7 @@ from typing_extensions import Self
 
 import cascade.executor.platform as platform
 from cascade.deployment.logging import LoggingConfig
-from cascade.executor.msg import BackboneAddress
+from cascade.executor.msg import BackboneAddress, TaskSequence
 from cascade.executor.runner.packages import (
     _parse_pip_install,
     _pip_index_flags,
@@ -189,7 +189,7 @@ class RunnerContext:
             for output, fqn in task_instance.definition.output_schema
         }
 
-    def project(self, taskSequence: Any) -> ExecutionContext:
+    def project(self, taskSequence: TaskSequence) -> ExecutionContext:
         param_source_ext: dict[TaskId, dict[int | str, tuple[DatasetId, str]]] = {
             task: {k: (dataset_id, self.schema_lookup[dataset_id]) for k, dataset_id in self.param_source[task].items()}
             for task in taskSequence.tasks
@@ -245,7 +245,7 @@ def load_runner_ctx_from_shm(key: str) -> RunnerContext:
     shm = SharedMemory(key, create=False)
     assert shm.buf is not None
     data = bytes(shm.buf[: shm.size])
-    loaded = cloudpickle.loads(data)
+    loaded = cast(RunnerContext, cloudpickle.loads(data))
     shm.buf.release()
     shm.close()
     return loaded

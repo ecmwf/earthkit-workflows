@@ -41,14 +41,14 @@ class Disk:
             shm.buf.release()
             shm.close()
             # TODO eleminate in favour of track=False, once we are on python 3.13+
-            multiprocessing.resource_tracker.unregister(shm._name, "shared_memory")  # type: ignore # _name
+            multiprocessing.resource_tracker.unregister(shm._name, "shared_memory")  # ty: ignore[missing-attribute] # _name
         except Exception:
             logger.exception("failure on page in")
             callback(False)
         else:
             callback(True)
 
-    def page_in(self, shmid: str, size: int, callback: Callable) -> None:
+    def page_in(self, shmid: str, size: int, callback: Callable[[bool], None]) -> None:
         self.readers.submit(self._page_in, shmid, size, callback)
 
     def _page_out(self, shmid: str, callback: Callable[[bool], None]) -> None:
@@ -66,7 +66,7 @@ class Disk:
         else:
             callback(True)
 
-    def page_out(self, shmid: str, callback: Callable) -> None:
+    def page_out(self, shmid: str, callback: Callable[[bool], None]) -> None:
         self.writers.submit(self._page_out, shmid, callback)
 
     def atexit(self) -> None:

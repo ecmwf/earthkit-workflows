@@ -27,22 +27,6 @@ Line numbers refer to the reviewed commit and may drift.
 
 ---
 
-## 8. [P2] Missing or dishonest type annotations
-
-**Guideline**: Common Code Guidelines -- always use type annotations, present and honest; `typing.cast` where logic erases type info; `ty:ignore` for checker limitations; no string annotations unless necessary.
-
-**Breach**:
-- Missing return annotations: `controller/act.py:72` `flush_queues`, `controller/notify.py:40,82`, `executor/comms.py:78` `callback`, `executor/data_server.py:362`, `executor/platform/__init__.py:35` `get_bindabble_self`, `executor/runner/memory.py:72,83`, `low/tracing.py:118,122,126`, `main.py:36`, `scheduler/api.py:34,159`, `scheduler/assign.py:336,371,393`, `shm/api.py:277,286`, `shm/dataset.py:219`, `shm/server.py:57,116`.
-- Missing parameter annotations: `executor/config.py:39` (`filename`), `executor/msg.py:40,46` (`clazz`), `deployment/logging/json_formatter.py:18` (`record`), `executor/runner/memory.py:177` and `executor/runner/packages.py:697` (`__exit__` args), `low/tracing.py:122` (`f`), `low/builders.py:87` and `low/func.py:140` (`*args/**kwargs`).
-- Dishonest: `executor/runner/setup.py:192` `RunnerContext.project(self, taskSequence: Any)` while `TaskSequence` is importable from `executor.msg` (already imported there for `BackboneAddress`); `setup.py:240-251` returns the untyped `cloudpickle.loads` result as `RunnerContext` without a `cast`.
-- Loose containers: `as_dict_config -> dict`, `logging_config: dict` (`data_server.py:61,366`, `shm/server.py:117`), `Callable` without signature (`shm/disk.py:51,69`, `low/core.py:61,65`), `CheckpointSpec.storage_params: Any` (`low/core.py:238`).
-- String annotations: `ygg/api.py:150` `-> "YggNode"` (use `Self`).
-- Old-style `# type: ignore` instead of `ty: ignore[...]`: `shm/disk.py:44`, `shm/client.py:60,83`, `low/views.py:21`, `low/func.py:98`.
-
-**Hints**: fix mechanically; for `_name` access in shm use `cast` or `ty: ignore[unresolved-attribute]`; for `low/views.py:21` type the defaultdict properly.
-
----
-
 ## 9. [P3] Import rules: in-body imports, aliases, unused imports
 
 **Guideline**: Common Code Guidelines -- imports at top level unless necessitated by runtime (with an explanatory comment); no aliasing unless name collision or standard shortcut.

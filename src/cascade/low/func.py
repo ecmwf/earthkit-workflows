@@ -95,7 +95,7 @@ class Either(Generic[T, E]):
 
     def chain(self, f: Callable[[T], "Either[U, E]"]) -> "Either[U, E]":
         if self.e:
-            return self.error(self.e)  # type: ignore # needs higher python and more magic
+            return self.error(self.e)  # ty: ignore[invalid-explicit-return] # needs higher python and more magic
         else:
             return f(cast(T, self.t))
 
@@ -137,7 +137,7 @@ def msum(i: Iterable[TMonoid], t: Type[TMonoid]) -> TMonoid:
 B = TypeVar("B", bound=BaseModel)
 
 
-def pyd_replace(model: B, **kwargs) -> B:
+def pyd_replace(model: B, **kwargs: Any) -> B:
     """Like dataclasses.replace but for pydantic"""
     return model.model_copy(update=kwargs)
 

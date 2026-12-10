@@ -10,6 +10,8 @@ import logging
 import time
 from typing import Iterable
 
+from typing_extensions import Self
+
 from cascade.ygg.func import YggInternalError
 from cascade.ygg.protocol import Ack, Syn, parse_envelope, serialize_ack, serialize_syn
 from cascade.ygg.registry import HostRegistry
@@ -147,7 +149,7 @@ class YggNode:
         self._outbound.close()
         self._listener.close()
 
-    def __enter__(self) -> "YggNode":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_args: object) -> None:

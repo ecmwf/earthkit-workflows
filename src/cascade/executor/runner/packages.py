@@ -31,6 +31,7 @@ import subprocess
 import sys
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from types import TracebackType
 from typing import Callable, Collection, Iterable, Iterator, Literal, Mapping, cast
 
 from packaging.requirements import Requirement
@@ -668,5 +669,5 @@ class PackagesEnv(AbstractContextManager):
             _extend_sys_path_for_editables(editable_paths)
         self.clean = False
 
-    def __exit__(self, exc_type, exc_val, exc_tb) -> Literal[False]:
+    def __exit__(self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: TracebackType | None) -> Literal[False]:
         return False

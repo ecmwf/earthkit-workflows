@@ -43,7 +43,7 @@ def consider_computable(
     context: JobExecutionContext,
     dataset: DatasetId,
     host: HostId,
-):
+) -> None:
     # In case this is the first time this dataset was made available, we check
     # what tasks can now *in principle* be computed anywhere -- we ignore transfer
     # costs etc here, this is just about updating the `computable` part of `state`.
@@ -85,7 +85,7 @@ def notify(
     context: JobExecutionContext,
     events: Iterable[Event],
     reporter: Reporter,
-):
+) -> None:
     for event in events:
         if isinstance(event, DatasetPublished):
             logger.debug(f"received {event=}")

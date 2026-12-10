@@ -18,7 +18,7 @@ import logging.config
 from concurrent.futures import ALL_COMPLETED, FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from concurrent.futures import Executor as PythonExecutor
 from time import time_ns
-from typing import cast
+from typing import Any, cast
 
 from zmq import MessageTracker
 
@@ -58,7 +58,7 @@ class DataServer:
         maddress: BackboneAddress,
         daddress: BackboneAddress,
         host: HostId,
-        logging_config: dict,
+        logging_config: dict[str, Any],
     ):
         logging.config.dictConfig(logging_config)
         ensure_clean_zmq_state()
@@ -363,7 +363,7 @@ def start_data_server(
     maddress: BackboneAddress,
     daddress: BackboneAddress,
     host: HostId,
-    logging_config: dict,
-):
+    logging_config: dict[str, Any],
+) -> None:
     server = DataServer(maddress, daddress, host, logging_config)
     server.recv_loop()
