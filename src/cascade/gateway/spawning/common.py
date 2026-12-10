@@ -8,8 +8,21 @@
 
 """Shared utilities for gateway spawning submodules."""
 
+import shlex
 import subprocess
 from dataclasses import dataclass
+
+from cascade.low.exceptions import CascadeUserError
+
+
+def shell_export_lines(exports: dict[str, str]) -> list[str]:
+    """Shell `export` statements with quoted values. Raises CascadeUserError on non-identifier names."""
+    lines = []
+    for key, value in exports.items():
+        if not key.isidentifier():
+            raise CascadeUserError(f"invalid environment variable name: {key!r}")
+        lines.append(f"export {key}={shlex.quote(value)}")
+    return lines
 
 
 @dataclass(frozen=True)
