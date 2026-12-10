@@ -235,6 +235,9 @@ class CheckpointSpec(CascadeBaseModel):
     """
 
     storage_type: CheckpointStorageType
+    # NOTE storaget_type implies storage_params -- if we add more storage_types,
+    # either branch storage_params as union, or rewrite the type+params into
+    # nested structure with type being the discriminator
     storage_params: str
     # NOTE you can configure "start from previous checkpoint" and "save to a new
     # checkpoint" both at the same time!

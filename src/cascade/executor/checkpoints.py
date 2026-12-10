@@ -31,9 +31,6 @@ def serialize_params(spec: CheckpointSpec, id_: str) -> str:
     # NOTE we call this every time we store, ideally call this once when building `low.execution_context`
     match spec.storage_type:
         case "fs":
-            if not isinstance(spec.storage_params, str):
-                # we are in control of how these are created -> InternalError
-                raise CascadeInternalError(f"expected checkpoint storage params to be str, gotten {spec.storage_params.__class__}")
             root = pathlib.Path(spec.storage_params)
             return str(root / id_)
         case s:
