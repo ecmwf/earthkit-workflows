@@ -128,6 +128,12 @@ class ShutdownResponse(CascadeGatewayAPI):
     error: str | None
 
 
+class UnknownResponse(CascadeGatewayAPI):
+    """Sent when the request could not be parsed or matched to any known request class"""
+
+    error: str
+
+
 def decoded_result(result: ResultRetrievalResponse, job: JobInstance) -> Any:
     # TODO dont base64, instead skip the whole json business and send two zmq frames
     # TODO dont cloudpickle, instead use the JobInstance's registered serde

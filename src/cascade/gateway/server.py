@@ -45,7 +45,9 @@ def _error_response(rr: bytes, error: str) -> api.CascadeGatewayAPI:
         return api.ResultRetrievalResponse(result=None, error=error)
     if clazz == "ResultDeletionRequest":
         return api.ResultDeletionResponse(error=error)
-    return api.ShutdownResponse(error=error)
+    if clazz == "ShutdownRequest":
+        return api.ShutdownResponse(error=error)
+    return api.UnknownResponse(error=error)
 
 
 def handle_fe(sock: zmq.Socket, jobs: JobRouter) -> bool:
