@@ -69,19 +69,6 @@ Line numbers refer to the reviewed commit and may drift.
 
 ---
 
-## 12. [P1] Gateway main loop can be crashed by a single bad input
-
-**Guideline**: Error Handling (general-purpose catches), Performance ("no performance gain is worth decreased safety and soundness").
-
-**Breach**:
-- `src/cascade/gateway/server.py:33-37`: `parse_request` failure propagates out of `handle_fe`, out of the `serve` loop, triggering the `finally` which terminates *all* jobs. The REP socket also never gets a reply.
-- `src/cascade/gateway/router.py:93-113` `maybe_spawn` is called from `job_became_completed` (`router.py:173-178`), which is invoked from `handle_reports` (no try/except in `server.py:145`). A spawn failure (ssh/scp `check=True` failures, wheel build failure) therefore crashes the gateway. Also, `self.jobs[job_id]` is set to `JobProgressStarted` before `spawn_subprocess` runs, so on failure the job stays "started" forever with no process.
-- `src/cascade/gateway/router.py:278-286` `handle_reports` unpickles any payload arriving on the report socket; a `CascadeInternalError` from `deserialize` would crash the loop too.
-
-**Hints**: catch per-request in `handle_fe` and reply with an error response; catch spawn errors in `maybe_spawn`, mark the job as failed (`JobProgress.failed(ser(e))`) and continue with the queue; catch per-message in `handle_reports`.
-
----
-
 ## 13. [P1] Blocking work in the executor main loop and in workers
 
 **Guideline**: Performance Considerations -- be very careful with blocking work; send and poll with bounded intervals.

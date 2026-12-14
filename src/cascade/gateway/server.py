@@ -14,6 +14,7 @@ import logging
 import os
 import socket
 
+import orjson
 import pybase64
 import zmq
 
@@ -30,11 +31,35 @@ from cascade.ygg.types import Address
 logger = logging.getLogger(__name__)
 
 
+def _error_response(rr: bytes, error: str) -> api.CascadeGatewayAPI:
+    """Response for a request that could not be handled. Matches the request class when it is recognisable"""
+    try:
+        clazz = orjson.loads(rr).get("clazz")
+    except Exception:
+        clazz = None
+    if clazz == "SubmitJobRequest":
+        return api.SubmitJobResponse(job_id=None, error=error)
+    if clazz == "JobProgressRequest":
+        return api.JobProgressResponse(progresses={}, datasets={}, error=error, queue_length=-1)
+    if clazz == "ResultRetrievalRequest":
+        return api.ResultRetrievalResponse(result=None, error=error)
+    if clazz == "ResultDeletionRequest":
+        return api.ResultDeletionResponse(error=error)
+    return api.ShutdownResponse(error=error)
+
+
 def handle_fe(sock: zmq.Socket, jobs: JobRouter) -> bool:
     rr = sock.recv()
-    # NOTE collects stragglers whose completion was reported before their process exited
-    jobs.reap_and_maybe_evict()
-    m = parse_request(rr)
+    try:
+        # NOTE collects stragglers whose completion was reported before their process exited
+        jobs.reap_and_maybe_evict()
+    except Exception:
+        logger.exception("failed to reap and evict")
+    try:
+        m = parse_request(rr)
+    except Exception as e:
+        sock.send(serialize_response(_error_response(rr, repr(e))))
+        return False
     logger.debug(f"received frontend request {m}")
     rv: api.CascadeGatewayAPI
     if isinstance(m, api.SubmitJobRequest):
@@ -78,7 +103,8 @@ def handle_fe(sock: zmq.Socket, jobs: JobRouter) -> bool:
             logger.exception(f"failed to shutdown: {m}")
             rv = api.ShutdownResponse(error=repr(e))
     else:
-        raise CascadeInternalError(f"unexpected message type in gateway handle_fe: {type(m)}")
+        logger.error(f"unexpected message type in gateway handle_fe: {type(m)}")
+        rv = _error_response(rr, f"unexpected message type: {type(m)}")
     response = serialize_response(rv)
     sock.send(response)
     return isinstance(m, api.ShutdownRequest) and m.only_these is None
@@ -142,7 +168,10 @@ def serve(
                 if sock == fe:
                     is_break = handle_fe(sock, jobs)
                 elif sock == ygg_control_socket:
-                    jobs.handle_reports()
+                    try:
+                        jobs.handle_reports()
+                    except Exception:
+                        logger.exception("failed to handle controller reports")
                 else:
                     raise CascadeInternalError(f"unexpected socket in gateway poller loop: {sock=}")
     finally:
