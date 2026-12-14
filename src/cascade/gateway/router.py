@@ -35,7 +35,7 @@ from cascade.controller.report import (
 from cascade.deployment.logging import LoggingConfig
 from cascade.gateway.spawning import EkwInstallSpec, SpawnedJob, spawn_subprocess
 from cascade.low.core import DatasetId, TaskId
-from cascade.low.exceptions import CascadeUserError
+from cascade.low.exceptions import CascadeUserError, ser
 from cascade.low.func import next_uuid
 from cascade.ygg.api import YggNode
 
@@ -105,17 +105,25 @@ class JobRouter:
         enqueued_at = self.enqueued_at.setdefault(job_id, dt.datetime.now(dt.timezone.utc))
         full_addr = self._ygg.control_address
         logger.debug(f"will spawn job {job_id} and listen on {full_addr}")
+        try:
+            spawned = spawn_subprocess(
+                job_spec,
+                full_addr,
+                job_id,
+                self.loggingConfig,
+                enqueued_at,
+                self.troika_config,
+                self.shared_path,
+                self.install_spec,
+            )
+        except Exception as e:
+            logger.exception(f"failed to spawn {job_id=}")
+            self.jobs[job_id] = Job(JobProgress.failed(ser(e)), -1, {}, set(), set())
+            self.completed_jobs += 1
+            self.maybe_spawn()
+            return
         self.jobs[job_id] = Job(JobProgressStarted, -1, {}, set(), set())
-        self.procs[job_id] = spawn_subprocess(
-            job_spec,
-            full_addr,
-            job_id,
-            self.loggingConfig,
-            enqueued_at,
-            self.troika_config,
-            self.shared_path,
-            self.install_spec,
-        )
+        self.procs[job_id] = spawned
         self.active_jobs += 1
 
     def enqueue_job(self, job_spec: api.JobSpec) -> tuple[JobId | None, str | None]:
@@ -291,11 +299,14 @@ class JobRouter:
             if not msgs:
                 break
             for msg in msgs:
-                report = deserialize(msg.payload)
-                logger.debug(f"received controller message {report}")
-                for dataset_id, result in report.results:
-                    self.put_result(report.job_id, dataset_id, result)
-                self.maybe_update(report.job_id, report.current_status, report.timestamp, report.completed_task, report.planned_tasks)
+                try:
+                    report = deserialize(msg.payload)
+                    logger.debug(f"received controller message {report}")
+                    for dataset_id, result in report.results:
+                        self.put_result(report.job_id, dataset_id, result)
+                    self.maybe_update(report.job_id, report.current_status, report.timestamp, report.completed_task, report.planned_tasks)
+                except Exception:
+                    logger.exception("failed to process controller message, skipping")
 
     def _mark_terminated(self, job_id: JobId) -> None:
         job = self.jobs.get(job_id)
