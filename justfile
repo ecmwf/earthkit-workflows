@@ -10,27 +10,20 @@
 set dotenv-path := ".env"
 
 val:
-    # TODO eventually replace with plain `uv run ty check`, needs benchmark fixing, utilization of scripts, etc
-    uv run ty check src
-    uv run ty check tests
-    uv run ty check integration_tests
-    just val-examples
+    uv run ty check
+    just val-scripts
     uv run pytest -n8 tests
-val-examples:
+val-scripts:
     #!/usr/bin/env bash
     set -euo pipefail
-    shopt -s nullglob
-    for f in docs/examples/*.ipynb docs/examples/*.py; do
-        if grep -q '^# /// script' "$f"; then
-            # script with inline pep723 dependencies -- check within an env providing them
-            req="$(mktemp)"
-            uv export --script "$f" --no-hashes > "$req"
-            # ty does not follow the .pth indirection uv uses for --with packages, so pass the paths explicitly
-            uv run --with-requirements "$req" python -c 'import subprocess, sys; raise SystemExit(subprocess.call(["ty", "check", *(f"--extra-search-path={p}" for p in sys.path if p.endswith("site-packages")), sys.argv[1]]))' "$f"
-            rm -f "$req"
-        else
-            uv run ty check "$f"
-        fi
+    # pep723 scripts are excluded from the plain `ty check` (see pyproject.toml) and checked here in an env with their own dependencies
+    git ls-files '*.py' | while read -r f; do
+        grep -q '^# /// script' "$f" || continue
+        req="$(mktemp)"
+        uv export --script "$f" --no-hashes > "$req"
+        # ty does not follow the .pth indirection uv uses for --with packages, so pass the paths explicitly
+        uv run --with-requirements "$req" python -c 'import subprocess, sys; raise SystemExit(subprocess.call(["ty", "check", "--extra-search-path=src", *(f"--extra-search-path={p}" for p in sys.path if p.endswith("site-packages")), sys.argv[1]]))' "$f"
+        rm -f "$req"
     done
 fmt:
     uv run prek --all-files

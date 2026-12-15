@@ -170,7 +170,7 @@ def main() -> None:
 
 def generate_plots(rows: list[tuple[str, str, str, int, float, str]], scenarios: list[str]) -> None:
     try:
-        import matplotlib.pyplot as plt
+        import matplotlib.pyplot as plt  # ty: ignore[import-not-found]
     except ImportError:
         print("\nNote: matplotlib not available -- skipping plot generation.")
         print("Re-run with:  uv run --with matplotlib harness.py ...")

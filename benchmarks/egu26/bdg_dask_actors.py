@@ -62,7 +62,7 @@ def generate_and_svd(generator: MatrixGenerator) -> float:
     SVD runs on a regular worker (not inside the actor), enabling overlap
     between the actor's sleep and downstream computation.
     """
-    matrix = generator.next_matrix().result()
+    matrix = generator.next_matrix().result()  # ty: ignore[missing-attribute] # dask actor proxy returns a future
     return svd_nuclear_norm(matrix)
 
 

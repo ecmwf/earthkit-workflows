@@ -9,7 +9,7 @@ import numpy as np
 
 import cascade.shm.client as c
 from cascade.executor.config import logging_config_filehandler
-from cascade.shm.api import publish_socket_addr
+from cascade.shm.api import DeserFun, ShmKey, publish_socket_addr
 from cascade.shm.server import entrypoint
 
 # addr = 12345 + random.randint(0, 1000) # due to freeing of port taking time
@@ -70,12 +70,12 @@ def scenario1():
     Z = np.zeros(L, dtype=np.int8).tobytes()
     Context.track("start")
     for i in range(8):
-        buf = c.allocate(f"k{i}", L, "whatever")
+        buf = c.allocate(ShmKey(f"k{i}"), L, DeserFun("whatever"))
         buf.view()[:L] = Z
         buf.close()
         Context.track(f"alloc{i}")
     for i in range(8):
-        buf = c.get(f"k{i}")
+        buf = c.get(ShmKey(f"k{i}"))
         buf.view()
         buf.close()
         Context.track(f"get{i}")
@@ -92,12 +92,12 @@ def scenario2():
     Z = np.zeros(L, dtype=np.int8).tobytes()
     Context.track("start")
     for i in range(128):
-        buf = c.allocate(f"k{i}", L, "whatever")
+        buf = c.allocate(ShmKey(f"k{i}"), L, DeserFun("whatever"))
         buf.view()[:L] = Z
         buf.close()
     Context.track("allocs")
     for _ in range(128 * 4):
-        buf = c.get(f"k{random.randint(0, 127)}")
+        buf = c.get(ShmKey(f"k{random.randint(0, 127)}"))
         buf.view()
         buf.close()
     Context.track("end")

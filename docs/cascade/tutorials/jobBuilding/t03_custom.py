@@ -18,7 +18,7 @@ which in itself is more rich and convenient. But ultimately everything ends up p
 """
 
 import uuid
-from typing import Callable, Iterator, Self
+from typing import Callable, Iterator
 
 import numpy as np
 import xarray as xr
@@ -67,7 +67,7 @@ class Source(DatasetSubgraph):
 
     def __init__(
         self, kallable: Callable, dims: list[str], variables: list[str]
-    ) -> Self:
+    ) -> None:
         self.dims = dims
         self.variables = variables
         # note that now we have two tasks here! One that reads the data, another that validates
@@ -102,7 +102,7 @@ class ApplyNumpyReduce(DatasetSubgraph):
     """Reduces `over_dims` for each `over_variables` individually via `f`"""
 
     @staticmethod
-    def _apply(f: Callable, i: (str, xr.DataArray), over_dims: list[str]) -> xr.Dataset:
+    def _apply(f: Callable, i: tuple[str, xr.DataArray], over_dims: list[str]) -> xr.Dataset:
         # the core apply method -- we already assume the input is a single variable
         varName, array = i
         axis = tuple(idx for idx, e in enumerate(array.dims) if e in over_dims)
@@ -133,7 +133,7 @@ class ApplyNumpyReduce(DatasetSubgraph):
         over_dims: list[str],
         f: Callable,
         frum: DatasetSubgraph,
-    ) -> Self:
+    ) -> None:
         # this is where the input-parsing and output metadata derivation happens
 
         assert set(over_dims) <= set(frum.dims)

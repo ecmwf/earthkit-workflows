@@ -22,6 +22,7 @@ from cascade.low.core import (
     JobInstance,
     Task2TaskEdge,
     TaskDefinition,
+    TaskId,
     TaskInstance,
 )
 
@@ -72,23 +73,23 @@ task3_instance = TaskInstance(
 
 # now we glue tasks together
 edge1to2 = Task2TaskEdge(
-    source=DatasetId("task1", "0"),
-    sink_task="task2",
+    source=DatasetId(TaskId("task1"), "0"),
+    sink_task=TaskId("task2"),
     sink_input_kw="d",
     sink_input_ps=None,
 )
 edge2to3 = Task2TaskEdge(
-    source=DatasetId("task2", "0"),
-    sink_task="task3",
+    source=DatasetId(TaskId("task2"), "0"),
+    sink_task=TaskId("task3"),
     sink_input_kw="a",
     sink_input_ps=None,
 )
 
 # and put everything together
 job = JobInstance(
-    tasks={"task1": task1_instance, "task2": task2_instance, "task3": task3_instance},
+    tasks={TaskId("task1"): task1_instance, TaskId("task2"): task2_instance, TaskId("task3"): task3_instance},
     edges=[edge1to2, edge2to3],
-    ext_outputs=[DatasetId("task3", "0")],
+    ext_outputs=[DatasetId(TaskId("task3"), "0")],
 )
 
 if __name__ == "__main__":
