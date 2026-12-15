@@ -11,7 +11,7 @@
 
 from collections.abc import Sequence
 
-import networkx as nx
+import networkx as nx  # ty: ignore[import-not-found]
 
 from earthkit.workflows.graph import Graph, Node
 
