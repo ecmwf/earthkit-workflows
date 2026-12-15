@@ -13,7 +13,7 @@ import json
 import random
 from typing import Any, Callable, Literal, ParamSpec, cast
 
-from pyvis.network import Network  # ty: ignore[import-not-found]
+from pyvis.network import Network
 
 from earthkit.workflows.graph import Graph, Node
 

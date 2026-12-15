@@ -84,6 +84,10 @@ lint.per-file-ignores = { "src/earthkit/**" = ["F"], "tests/**" = ["F"], "benchm
 exclude = [
     "integration_tests/old_benchmarks/plotting.py",
     "integration_tests/old_benchmarks/image_processing.py",
+    # pep723 scripts with inline dependencies, checked by `just val-scripts` in their own environment
+    "docs/earthkit-workflows/examples/networkx_convert.py",
+    "docs/earthkit-workflows/examples/pyvis_visualize.py",
+    "docs/earthkit-workflows/examples/execute_via_dask.py",
 ]
 
 [tool.uv]

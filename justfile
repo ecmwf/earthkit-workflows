@@ -11,7 +11,20 @@ set dotenv-path := ".env"
 
 val:
     uv run ty check
+    just val-scripts
     uv run pytest -n8 tests
+val-scripts:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # pep723 scripts are excluded from the plain `ty check` (see pyproject.toml) and checked here in an env with their own dependencies
+    git ls-files '*.py' | while read -r f; do
+        grep -q '^# /// script' "$f" || continue
+        req="$(mktemp)"
+        uv export --script "$f" --no-hashes > "$req"
+        # ty does not follow the .pth indirection uv uses for --with packages, so pass the paths explicitly
+        uv run --with-requirements "$req" python -c 'import subprocess, sys; raise SystemExit(subprocess.call(["ty", "check", "--extra-search-path=src", *(f"--extra-search-path={p}" for p in sys.path if p.endswith("site-packages")), sys.argv[1]]))' "$f"
+        rm -f "$req"
+    done
 fmt:
     uv run prek --all-files
 integration testCase deploymentKind:
