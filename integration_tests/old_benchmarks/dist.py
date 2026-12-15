@@ -48,7 +48,7 @@ def dist_func_torch(a: int) -> int:
         print("broadcast ok")
     else:
         buf = np.array([0], dtype=np.uint64)
-        dist.broadcast_object_list(buf, src=0, group=group)
+        dist.broadcast_object_list(buf, src=0, group=group)  # ty: ignore[invalid-argument-type]
         print(f"broadcast recevied {buf}")
 
     return a * buf[0]

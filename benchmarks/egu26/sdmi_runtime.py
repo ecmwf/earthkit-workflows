@@ -80,7 +80,7 @@ def multiply_and_svd(i: int, matrix: np.ndarray) -> float:
     return float(np.sum(s))
 
 
-def get_operation(i: int):  # ty:ignore[missing-return-type]
+def get_operation(i: int):
     """Return the child operation for index i.
 
     Each child multiplies the shared matrix by its own index and then computes

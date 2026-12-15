@@ -1,6 +1,7 @@
 from dataclasses import dataclass
+from typing import Any
 
-from ortools.sat.python import cp_model
+from ortools.sat.python import cp_model  # ty: ignore[import-not-found]
 
 TaskId = str
 
@@ -42,7 +43,7 @@ def simpletree(depth: int, branching: int, duration: int = 2) -> SimplifiedGraph
 class Problem:
     model: cp_model.CpModel
     taskIntervals: dict[TaskId, cp_model.IntervalVar]
-    worker2task: dict[TaskId, str]
+    worker2task: dict[tuple[TaskId, str], Any]
     end: cp_model.IntVar
     workers: list[str]
     tasks: list[str]

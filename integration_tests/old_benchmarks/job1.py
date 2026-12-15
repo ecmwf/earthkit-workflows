@@ -44,7 +44,7 @@ payloads = [
     )
     for f in files
 ]
-inputs = from_source(
+inputs = from_source(  # ty: ignore[missing-argument]
     [
         {
             "source": "fileset",
@@ -54,7 +54,7 @@ inputs = from_source(
         }
     ]
 )
-climatology = from_source(
+climatology = from_source(  # ty: ignore[missing-argument]
     [
         {
             "source": "fileset",
