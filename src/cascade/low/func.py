@@ -58,7 +58,7 @@ class Semigroup(Protocol):
     """Basically 'has plus'"""
 
     @abstractmethod
-    def __add__(self, other: Self) -> Self:
+    def __add__(self, other: Self, /) -> Self:
         pass
 
 
@@ -120,7 +120,7 @@ def ensure(l: list, i: int) -> None:
 @runtime_checkable
 class Monoid(Protocol):
     @abstractmethod
-    def __add__(self, other: Self) -> Self:
+    def __add__(self, other: Self, /) -> Self:
         raise NotImplementedError
 
     @classmethod
