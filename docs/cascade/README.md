@@ -6,7 +6,7 @@ This directory documents it for four personas:
 - **Operator** deploys, configures and monitors a Cascade installation.
 - **Developer** contributes to the core Cascade codebase.
 - **User** authors jobs that run on Cascade.
-- **Integrator** develops a downstream project which submits jobs to Cascade and consumes their results, possibly with the help of coding agents.
+- **Integrator** develops a downstream project which submits jobs to Cascade and consumes their results.
 
 ## Operator persona
 
@@ -51,5 +51,5 @@ In an editable install the package directory is in `src/` rather than in `site-p
 A downstream project can point its developers and agents to these files, eg, by adding to its `AGENTS.md`:
 
 ```markdown
-* this project depends on `earthkit-workflows`, which contains the `cascade` workflow engine and the `earthkit.workflows` graph declaration library. Before inspecting their code, read the `integration.md` file in the package directory of each, and `architecture.md` next to the one of `cascade`. Find the package directories with `python -c "import cascade, earthkit.workflows, os; print(os.path.dirname(cascade.__file__), os.path.dirname(earthkit.workflows.__file__))"` run in the project venv, eg `.venv/lib/python3.X/site-packages/cascade/integration.md` for a regular install
+* this project depends on `earthkit-workflows`, which contains the `cascade` workflow engine.workflows` graph declaration library. Before inspecting their code, read the `integration.md` and `architecture.md` files in the package directory of `cascade`. Find the package directories with `python -c "import cascade, os; print(os.path.dirname(cascade.__file__)"` run in the project venv, eg `.venv/lib/python3.X/site-packages/cascade/integration.md` for a regular install
 ```

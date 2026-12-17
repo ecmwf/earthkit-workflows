@@ -6,10 +6,10 @@ earthkit-workflows is the declarative library for building task graphs in this r
 
 | Document | Content |
 | --- | --- |
-| [integration.md](./integration.md) | Entrypoint for downstream projects: the model, the path from declaration to execution, the modules forming the integration contract, and behaviours to know |
-| [introduction.md](./introduction.md) | Introduction to the fluent api, with examples |
-| [qubed.rst](./qubed.rst) | Expanding actions across dimensions given by qubed definitions |
-| [ensemble_percentiles.ipynb](./ensemble_percentiles.ipynb), [examples/](./examples/) | Example notebooks and scripts |
+| [introduction.md](./introduction.md) | Introduction to the fluent api: read when you are about to write your first workflow |
+| [integration.md](./integration.md) | Overview for developers when building on top of earthkit.workflows |
+| [qubed.rst](./qubed.rst) | Specific tutorials for Qubed and expanding actions across dimensions |
+| [ensemble_percentiles.ipynb](./ensemble_percentiles.ipynb), [examples/](./examples/) | More example notebooks and scripts |
 
 `integration.md` should be kept in sync with any change of the integration contract it lists.
 

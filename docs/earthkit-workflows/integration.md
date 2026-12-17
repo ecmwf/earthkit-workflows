@@ -1,10 +1,7 @@
 # earthkit-workflows integration guide
 
-This document is for developers (and coding agents) of downstream projects that use `earthkit.workflows` to declare task graphs.
+This document is for developers/coding agents of downstream projects that use `earthkit.workflows` to declare task graphs.
 Read it before inspecting the code: it gives the overall model, the typical path from a declaration to an executed job, and which modules form the integration contract.
-
-In an installed `earthkit-workflows` wheel, this file is part of the `earthkit.workflows` package, ie, in the directory given by `python -c "import earthkit.workflows, os; print(os.path.dirname(earthkit.workflows.__file__))"`.
-Execution is delegated to Cascade, a separate engine shipped in the same wheel as the `cascade` package, with its own `integration.md` and `architecture.md` in its package directory.
 
 ## Model
 
