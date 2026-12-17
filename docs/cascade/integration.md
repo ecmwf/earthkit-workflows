@@ -16,7 +16,7 @@ Furthermore, the top-level docstrings of the Cascade modules document their resp
 
 ## Lifecycle of a job
 
-1. **Build** a `JobInstance` (module `cascade.low.core`). Either compile it from an `earthkit.workflows` graph (see `integration.md` in the corresponding package's `_docs`), assemble it with the builders in `cascade.low.builders`, or construct it directly.
+1. **Build** a `JobInstance` (module `cascade.low.core`). Either compile it from an `earthkit.workflows` graph (see `integration.md` in the package directory of `earthkit.workflows`), assemble it with the builders in `cascade.low.builders`, or construct it directly.
 2. **Declare outputs** by setting `ext_outputs` on the `JobInstance`. Only these datasets are ever retrievable. Compilation from `earthkit.workflows` does not set them, the caller does.
 3. **Submit** a `SubmitJobRequest` to the gateway (module `cascade.gateway.api`), sent with the request-response helper from `cascade.gateway.client`. The request carries the job, environment variables for the job processes, and an `infra_spec` selecting where the job runs: local subprocesses of the gateway, Slurm, or a set of hosts over SSH. The response contains the job id, or an error.
 4. **Observe** with `JobProgressRequest`. The response holds per-job progress (enqueued, started with a percentage, completed, or failed with a failure description), and the list of external output datasets available so far. Optionally it also lists planned and completed tasks.

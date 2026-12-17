@@ -51,5 +51,5 @@ In an editable install the package directory is in `src/` rather than in `site-p
 A downstream project can point its developers and agents to these files, eg, by adding to its `AGENTS.md`:
 
 ```markdown
-* this project depends on `earthkit-workflows`, which contains the `cascade` workflow engine.workflows` graph declaration library. Before inspecting their code, read the `integration.md` and `architecture.md` files in the package directory of `cascade`. Find the package directories with `python -c "import cascade, os; print(os.path.dirname(cascade.__file__)"` run in the project venv, eg `.venv/lib/python3.X/site-packages/cascade/integration.md` for a regular install
+* this project depends on `earthkit-workflows`, which contains the `cascade` workflow engine. Before inspecting its code, read the `integration.md` and `architecture.md` files in the package directory of `cascade`, found with `python -c "import cascade, os; print(os.path.dirname(cascade.__file__))"` run in the project venv, eg `.venv/lib/python3.X/site-packages/cascade/integration.md` for a regular install
 ```

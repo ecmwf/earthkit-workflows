@@ -74,13 +74,16 @@ Execution
 
 A graph is converted to a Cascade job with ``earthkit.workflows.compilers.graph2job``, which is then submitted to Cascade for scheduling and execution:
 ```python
-from cascade.low.core import JobInstanceRich
+from cascade.low.core import JobInstanceRich, TaskId
 from cascade.main import run_locally
 from earthkit.workflows.compilers import graph2job
 
 job = graph2job(graph)
+# only the declared external outputs are returned, here all outputs of the sinks
+job.ext_outputs = [dataset for sink in graph.sinks for dataset in job.outputs_of(TaskId(sink.name))]
 outputs = run_locally(JobInstanceRich(jobInstance=job, checkpointSpec=None), hosts=1, workers=2)
 ```
+When run as a script, wrap the execution in an ``if __name__ == "__main__":`` block, as Cascade starts subprocesses.
 Cascade is a separate component of this package. Its scheduling, executors, and deployment modes are described in ``docs/cascade``.
 
 Graphs can be visualised with ``earthkit.workflows.graph.graphviz.render_graph(graph, ...)``, which requires the ``graphviz`` package.
