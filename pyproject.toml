@@ -32,7 +32,7 @@ dependencies = [
     "fire",
     "orjson",
     "pybase64",
-    "qubed>=0.3.0,<0.4.4",
+    "qubed>0.4.4",
 ]
 
 # version provided via setuptools_scm module, which derives it from git tag

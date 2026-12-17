@@ -11,7 +11,7 @@ from typing import Any, Iterable, Optional, Tuple, Union
 
 import numpy as np
 import xarray as xr
-from qubed import Qube
+from qubed import Qube  # ty: ignore[missing-module-member]
 
 NodetreeMappings = Union[dict[str, xr.DataArray], dict[str, xr.Dataset], dict[str, Union[xr.DataArray, xr.Dataset]]]
 
@@ -92,8 +92,22 @@ def coords_to_list(data: np.ndarray) -> list[Any]:
     return out
 
 
+def _encode_datacube(tokens: dict[Any, dict[tuple[type, Any], str]], datacube: dict[Any, Any]) -> dict[Any, list[str]]:
+    """Replace every value by a per-dimension token.
+
+    A value is identified by its type and value. Tokens are zero-padded and numbered in order of first appearance.
+    """
+    encoded: dict[Any, list[str]] = {}
+    for dim, values in datacube.items():
+        dim_tokens = tokens.setdefault(dim, {})
+        value_list = values if isinstance(values, list) else [values]
+        encoded[dim] = [dim_tokens.setdefault((type(value), value), f"v{len(dim_tokens):08d}") for value in value_list]
+    return encoded
+
+
 def datacubes(nodetree: xr.DataTree) -> list[dict]:
     qube = Qube.empty()
+    tokens: dict[Any, dict[tuple[type, Any], str]] = {}
     for _, narray in nodetree_arrays(nodetree):
         dimensions = narray.coords.indexes.keys()
         indexes = {}
@@ -116,8 +130,13 @@ def datacubes(nodetree: xr.DataTree) -> list[dict]:
                 index_update.append({combined[index]: combination[index] for index in range(len(combined))})
             updates.append(index_update)
         for unique_updates in itertools.product(*updates):
-            qube = qube | Qube.from_datacube(dict(base_datacube, **{k: v for update in unique_updates for k, v in update.items()}))  # ty: ignore[invalid-argument-type]
-    return list(qube.datacubes())
+            datacube = dict(base_datacube, **{k: v for update in unique_updates for k, v in update.items()})
+            qube = qube | Qube.from_datacube(_encode_datacube(tokens, datacube))
+    originals = {dim: {token: key[1] for key, token in dim_tokens.items()} for dim, dim_tokens in tokens.items()}
+    return [
+        {dim: [originals[dim][token] for token in (found if isinstance(found, list) else [found])] for dim, found in cube.items()}
+        for cube in qube.to_datacubes()
+    ]
 
 
 def combine_by_coords(nodetrees: list[xr.DataTree]) -> xr.DataTree:
