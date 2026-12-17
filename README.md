@@ -95,6 +95,7 @@ There is also `python -m cascade.benchmarks local <..>` -- you may use that as a
 ## Documentation
 
 Start with [architecture overview](./docs/cascade/architecture.md), then follow with the developer or operator specific guidelines.
+Downstream projects should start with the integration guides of [cascade](./docs/cascade/integration.md) and [earthkit-workflows](./docs/earthkit-workflows/integration.md), which are also bundled in the installed packages.
 
 ## Contributions and Support
 Due to the maturity and status of the project, there is no support provided -- unless the usage of this project happens within some higher-status initiative that ECMWF participates at.

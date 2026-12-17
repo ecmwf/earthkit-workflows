@@ -65,6 +65,9 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "cascade.gateway.slurm_templates" = ["*.sh"]
+# symlinks to docs/, see docs/cascade/README.md
+"cascade" = ["integration.md", "architecture.md"]
+"earthkit.workflows" = ["integration.md"]
 
 [tool.pytest.ini_options]
 log_cli = true

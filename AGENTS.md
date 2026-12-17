@@ -10,6 +10,9 @@ When developing Cascade, you *must* consult:
 
 When developing earthkit-workflows, follow best pythonic practices.
 
+The `integration.md` files in docs/cascade and docs/earthkit-workflows are bundled in the wheel (via symlinks in src/, see the respective README.md) for downstream projects.
+When changing the integration contract they describe (gateway api, job model, public modules, observable behaviour), update them accordingly.
+
 # General
 * do not use fancy unicode or emoji characters when writing text/markdown files, commit messages, comments, or docstring
 * keep docstrings to a plain statement of current behaviour/contract; avoid trailing "so that" / "instead of" / "rather than" / "as before" explanatory clauses that explain why the behaviour matters to callers or contrast it with some other (hypothetical or historical) behaviour
