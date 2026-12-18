@@ -17,11 +17,10 @@ from dataclasses import dataclass, field
 from importlib.metadata import distribution
 from pathlib import Path
 
-import orjson
-
 from cascade.deployment.bootstrap import earthkit_install_spec
 from cascade.gateway.spawning.common import ssh_args
 from cascade.low.exceptions import CascadeInfrastructureError, CascadeUserError
+from cascade.low.serde import json_loads
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +110,7 @@ def prepare_install_spec(shared_path: str | None) -> EkwInstallSpec:
         try:  # ek_spec is a path but not .whl -- verify it's an editable install
             dist = distribution("earthkit-workflows")
             direct_url_text = dist.read_text("direct_url.json") or "{}"
-            editable = orjson.loads(direct_url_text)["dir_info"]["editable"]
+            editable = json_loads(direct_url_text)["dir_info"]["editable"]
         except Exception:
             raise CascadeInfrastructureError(f"unparseable installation spec: {ek_spec}")
         if not editable:

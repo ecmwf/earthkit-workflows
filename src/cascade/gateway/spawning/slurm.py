@@ -16,14 +16,13 @@ import tempfile
 from importlib import resources
 from pathlib import Path
 
-import orjson
-
 from cascade.controller.report import JobId
 from cascade.deployment.logging import LoggingConfig, LoggingKey, created_at_token
 from cascade.gateway.api import JobSpec, SlurmCluster
 from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range, shell_export_lines
 from cascade.gateway.spawning.wheels import EkwInstallSpec
 from cascade.low.exceptions import CascadeUserError
+from cascade.low.serde import json_dumps
 
 logger = logging.getLogger(__name__)
 _SLURM_TEMPLATE_PACKAGE = "cascade.gateway.slurm_templates"
@@ -82,7 +81,7 @@ def spawn_slurm(
 
     job_instance_path = job_root / "instance.json"
     with open(job_instance_path, "wb") as f:
-        f.write(orjson.dumps(job_spec.job_instance.model_dump()))
+        f.write(json_dumps(job_spec.job_instance.model_dump()))
 
     logging_ser = loggingConfig.withContext({LoggingKey.jobId: job_id, LoggingKey.createdAt: created_at_token(enqueued_at)}).ser_cliparam()
     exports = {

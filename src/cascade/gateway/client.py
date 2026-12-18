@@ -12,11 +12,11 @@ import logging
 import threading
 from typing import cast
 
-import orjson
 import zmq
 
 import cascade.gateway.api as api
 from cascade.low.exceptions import CascadeInfrastructureError, CascadeInternalError
+from cascade.low.serde import json_dumps, json_loads
 
 logger = logging.getLogger(__name__)
 
@@ -29,16 +29,18 @@ def request_response(m: api.CascadeGatewayAPI, url: str, timeout_ms: int = 1000)
         local.context = zmq.Context()
 
     try:
-        # NOTE it would be nice to avoid orjson and go with 'model_dump_json()' and
+        # NOTE it would be nice to avoid the json_dumps/json_loads adapter and go with 'model_dump_json()' and
         # 'model_validate_json()'. That would require constructing two-frame message instead,
-        # with first frame being the `clazz`
+        # with first frame being the `clazz`.
+        # TODO actually couldnt the clazz field be autoderived or something? There should be a simpler solution
+        # witohut a two-frame message
         d = m.model_dump(mode="json")
         if "clazz" in d:
             raise CascadeInternalError("field `clazz` must not be present in the message")
         d["clazz"] = type(m).__name__
         if not d["clazz"].endswith("Request"):
             raise CascadeInternalError("message must be a Request")
-        b = orjson.dumps(d)
+        b = json_dumps(d)
     except Exception as e:
         logger.exception(f"failed to serialize message: {repr(m)[:32]}")
         raise CascadeInternalError(f"failed to serialize message: {repr(m)[:32]} => {repr(e)[:32]}", parent=e)
@@ -60,7 +62,7 @@ def request_response(m: api.CascadeGatewayAPI, url: str, timeout_ms: int = 1000)
         raise CascadeInfrastructureError(f"failed to communicate on {url=} => {repr(e)[:32]}", parent=e)
 
     try:
-        rd = orjson.loads(rr)
+        rd = json_loads(rr)
         rdc = rd.pop("clazz")
         if not rdc.endswith("Response"):
             raise CascadeInternalError("recieved message is not a Response")
@@ -76,7 +78,7 @@ def request_response(m: api.CascadeGatewayAPI, url: str, timeout_ms: int = 1000)
 
 def parse_request(rr: bytes) -> api.CascadeGatewayAPI:
     try:
-        rd = orjson.loads(rr)
+        rd = json_loads(rr)
         rdc = rd.pop("clazz")
         if not rdc.endswith("Request"):
             raise CascadeInternalError("recieved message is not a Request")
@@ -96,7 +98,7 @@ def serialize_response(m: api.CascadeGatewayAPI) -> bytes:
         d["clazz"] = type(m).__name__
         if not d["clazz"].endswith("Response"):
             raise ValueError("message must be a Response")
-        return orjson.dumps(d)
+        return json_dumps(d)
     except Exception as e:
         logger.exception(f"failed to serialize message: {repr(m)[:32]}")
         raise ValueError(f"failed to serialize message: {repr(m)[:32]} => {repr(e)[:32]}")

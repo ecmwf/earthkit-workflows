@@ -13,12 +13,11 @@ import logging
 import os
 import subprocess
 
-import orjson
-
 from cascade.controller.report import JobId
 from cascade.deployment.logging import LoggingConfig, LoggingKey, created_at_token
 from cascade.gateway.api import JobSpec, LocalProcesses
 from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range
+from cascade.low.serde import json_dumps
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +34,7 @@ def spawn_local(
 
     # TODO remove the json at job collection time or earlier
     with open(f"/tmp/{job_id}.json", "wb") as f:
-        f.write(orjson.dumps(job_spec.job_instance.model_dump()))
+        f.write(json_dumps(job_spec.job_instance.model_dump()))
     base += ["--instance", f"/tmp/{job_id}.json"]
 
     infra_args = ["--workers_per_host", f"{infra.workers_per_host}", "--hosts", f"{infra.hosts}"]
