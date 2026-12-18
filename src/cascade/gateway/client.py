@@ -31,7 +31,9 @@ def request_response(m: api.CascadeGatewayAPI, url: str, timeout_ms: int = 1000)
     try:
         # NOTE it would be nice to avoid the json_dumps/json_loads adapter and go with 'model_dump_json()' and
         # 'model_validate_json()'. That would require constructing two-frame message instead,
-        # with first frame being the `clazz`
+        # with first frame being the `clazz`.
+        # TODO actually couldnt the clazz field be autoderived or something? There should be a simpler solution
+        # witohut a two-frame message
         d = m.model_dump(mode="json")
         if "clazz" in d:
             raise CascadeInternalError("field `clazz` must not be present in the message")
