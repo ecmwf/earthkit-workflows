@@ -11,7 +11,7 @@
 import logging
 import logging.config
 
-import orjson
+from cascade.low.serde import json_dumps
 
 
 class JSONFormatter(logging.Formatter):
@@ -34,4 +34,4 @@ class JSONFormatter(logging.Formatter):
         if record.exc_info:
             log_data["exception"] = self.formatException(record.exc_info)
 
-        return orjson.dumps(log_data).decode("utf-8")
+        return json_dumps(log_data).decode("utf-8")

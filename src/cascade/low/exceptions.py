@@ -17,9 +17,8 @@ Three categories:
    then a re-run may help
 """
 
-import orjson
-
 import cascade.low.tracing as tracing
+from cascade.low.serde import json_dumps, json_loads
 
 
 class CascadeError(Exception):
@@ -87,7 +86,7 @@ def ser(e: BaseException, extra_context: dict[str, str] | None = None) -> str:
     }
     if cascade_e.parent is not None:
         data["parent"] = repr(cascade_e.parent)
-    return orjson.dumps(data).decode()
+    return json_dumps(data).decode()
 
 
 def des(s: str) -> CascadeError:
@@ -98,7 +97,7 @@ def des(s: str) -> CascadeError:
     Parent field is always set to None on deserialization.
     """
     try:
-        data = orjson.loads(s)
+        data = json_loads(s)
         class_name = data.get("type", "")
         description = data.get("description", "")
         context: dict[str, str] = data.get("context", {})

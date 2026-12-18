@@ -41,13 +41,13 @@ import string
 from dataclasses import dataclass
 from typing import Any, Literal, Mapping, cast
 
-import orjson
 import pybase64
 from pydantic import Field, field_validator
 from typing_extensions import Self
 
 import cascade.deployment.logging.defaults as defaults
 from cascade.low.func import CascadeBaseModel
+from cascade.low.serde import json_loads
 
 
 class LoggingKey(enum.StrEnum):
@@ -207,7 +207,7 @@ def init_from_obj(loggingConfig: LoggingConfig, paths: ProcessLogPaths | None) -
 
 def parse_cliparam(cliparam: str | None, role: str) -> LoggingConfig:
     if cliparam is not None:
-        return LoggingConfig(**orjson.loads(pybase64.b64decode(cliparam.encode("utf-8"))))
+        return LoggingConfig(**json_loads(pybase64.b64decode(cliparam.encode("utf-8"))))
     logging.getLogger(__name__).warning(f"using default config for logging at {role}")
     return DefaultLoggingConfig
 

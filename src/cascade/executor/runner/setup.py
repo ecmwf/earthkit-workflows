@@ -35,7 +35,6 @@ from multiprocessing.shared_memory import SharedMemory
 from typing import Iterable, cast
 
 import cloudpickle
-import orjson
 from typing_extensions import Self
 
 import cascade.executor.platform as platform
@@ -51,6 +50,7 @@ from cascade.executor.runner.packages import (
 from cascade.executor.runner.runner import ExecutionContext
 from cascade.low.core import DatasetId, JobInstance, TaskId, WorkerId
 from cascade.low.exceptions import CascadeInternalError
+from cascade.low.serde import json_dumps, json_loads
 
 logger = logging.getLogger(__name__)
 
@@ -153,7 +153,7 @@ class WorkerSetup:
     initial_installed: dict[str, str]
 
     def to_str(self) -> str:
-        installed_json = orjson.dumps(self.initial_installed).decode()
+        installed_json = json_dumps(self.initial_installed).decode()
         return f"{repr(self.workerId)}|{self.workerAttemptCnt}|{self.shm_key}|{installed_json}"
 
     @classmethod
@@ -163,7 +163,7 @@ class WorkerSetup:
             workerId=WorkerId.from_repr(worker_repr),
             workerAttemptCnt=int(attempt_str),
             shm_key=shm_key,
-            initial_installed=orjson.loads(installed_json),
+            initial_installed=json_loads(installed_json),
         )
 
 

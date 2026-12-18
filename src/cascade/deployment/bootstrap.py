@@ -11,7 +11,7 @@
 import importlib.metadata
 import logging
 
-import orjson
+from cascade.low.serde import json_loads
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ def earthkit_install_spec() -> str:
         dist = importlib.metadata.distribution("earthkit-workflows")
         direct_url_text = dist.read_text("direct_url.json")
         if direct_url_text:
-            info = orjson.loads(direct_url_text)
+            info = json_loads(direct_url_text)
             url = info.get("url", "")
             if url.startswith("file://"):
                 # NOTE this covers two+ scenarios:

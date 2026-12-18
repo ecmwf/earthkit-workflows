@@ -12,14 +12,13 @@ import datetime as dt
 import logging
 import subprocess
 
-import orjson
-
 from cascade.controller.report import JobId
 from cascade.deployment.logging import LoggingConfig, LoggingKey, created_at_token
 from cascade.gateway.api import JobSpec, SshCluster
 from cascade.gateway.spawning.common import SpawnedJob, allocate_port_range, shell_export_lines, ssh_args
 from cascade.gateway.spawning.wheels import EkwInstallSpec, node_install_spec
 from cascade.low.exceptions import CascadeUserError
+from cascade.low.serde import json_dumps
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +68,7 @@ def spawn_ssh(
     n_hosts = len(infra.worker_urls)  # executors only, controller is separate
 
     # Distribute the wheel (if needed) and job instance to all nodes
-    job_json = orjson.dumps(job_spec.job_instance.model_dump())
+    job_json = json_dumps(job_spec.job_instance.model_dump())
     remote_instance_path = f"/tmp/cascade_{job_id}.json"
     node_ek_specs: dict[str, str] = {}
     for node_url in all_nodes:

@@ -17,8 +17,6 @@ from concurrent.futures import ThreadPoolExecutor
 from time import perf_counter_ns
 from typing import Any
 
-import orjson
-
 import cascade.executor.platform as platform
 from cascade.controller.impl import run
 from cascade.executor.bridge import Bridge
@@ -28,6 +26,7 @@ from cascade.executor.executor import Executor
 from cascade.executor.msg import BackboneAddress, ExecutorShutdown
 from cascade.low.core import DatasetId, JobInstance, JobInstanceRich
 from cascade.low.func import msum
+from cascade.low.serde import json_dumps, json_loads
 from cascade.scheduler.precompute import precompute
 
 logger = logging.getLogger("cascade.benchmarks")
@@ -43,7 +42,7 @@ def get_job(benchmark: str | None, instance_path: str | None) -> JobInstanceRich
         raise TypeError("specified both benchmark name and job instance")
     elif instance_path is not None:
         with open(instance_path, "rb") as f:
-            d = orjson.loads(f.read())
+            d = json_loads(f.read())
             return JobInstanceRich(**d)
     elif benchmark is not None:
         instance: JobInstance

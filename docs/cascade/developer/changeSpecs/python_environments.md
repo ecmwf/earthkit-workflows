@@ -86,7 +86,7 @@ restart, forbidding incompatible tasks from sharing that process even when packa
   compatibility, not a blanket guarantee for pickled closures and globals, so tasks must still
   declare every package they import or reference.
     - Reviewer Note: earthkti-workflows _depends_ on cloudpickle (and a few other packages like zmq
-      or orjson). So it is part of the initial venv installation transitively. We don't consider
+      or msgspec). So it is part of the initial venv installation transitively. We don't consider
       cloudpickle pinned until it is imported -- this hack is required because the earthkit-workflows
       package consists of dependency-heavy earthkit part and thin cascade part. A possible
       improvement is in factoring cascade out, and pinning its full stack right at the install time.

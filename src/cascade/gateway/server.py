@@ -14,7 +14,6 @@ import logging
 import os
 import socket
 
-import orjson
 import pybase64
 import zmq
 
@@ -25,6 +24,7 @@ from cascade.gateway.client import parse_request, serialize_response
 from cascade.gateway.router import JobRouter
 from cascade.gateway.spawning import prepare_install_spec
 from cascade.low.exceptions import CascadeInternalError
+from cascade.low.serde import json_loads
 from cascade.ygg.api import YggNode
 from cascade.ygg.types import Address
 
@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 def _error_response(rr: bytes, error: str) -> api.CascadeGatewayAPI:
     """Response for a request that could not be handled. Matches the request class when it is recognisable"""
     try:
-        clazz = orjson.loads(rr).get("clazz")
+        clazz = json_loads(rr).get("clazz")
     except Exception:
         clazz = None
     if clazz == "SubmitJobRequest":

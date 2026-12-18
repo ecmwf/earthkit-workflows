@@ -14,7 +14,6 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import fire
-import orjson
 
 import cascade.executor.platform as platform
 from cascade.controller.impl import run
@@ -25,6 +24,7 @@ from cascade.executor.executor import Executor
 from cascade.executor.msg import BackboneAddress
 from cascade.low.core import DatasetId, HostId, JobInstanceRich, globalIdx2hostId, localIdx2hostId
 from cascade.low.exceptions import CascadeInfrastructureError
+from cascade.low.serde import json_loads
 from cascade.scheduler.precompute import precompute
 
 logger = logging.getLogger(__name__)
@@ -79,7 +79,7 @@ def run_locally(
     report_address: str | None = None,
 ) -> dict[DatasetId, Any]:
     # NOTE the provided job may cary traces of imports we dont want to pollute executor with
-    job = JobInstanceRich(**orjson.loads(job.model_dump_json().encode()))
+    job = JobInstanceRich(**json_loads(job.model_dump_json().encode()))
     loggingConfig = init_from_cliparam(loggingConfigSer, "controller", host="controller")
     logger.debug(f"local run starting with {hosts=} and {workers=} on {portBase=}")
     c = BackboneAddress(f"tcp://localhost:{portBase}")
@@ -131,7 +131,7 @@ def run_locally(
 
 def _deserialize(instance_path: str) -> JobInstanceRich:
     with open(instance_path, "rb") as f:
-        d = orjson.loads(f.read())
+        d = json_loads(f.read())
         return JobInstanceRich(**d)
 
 
